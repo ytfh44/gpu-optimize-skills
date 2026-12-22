@@ -21,13 +21,13 @@ Load linked skills only when their trigger applies. Do not duplicate their full 
 
 ## Core principle
 
-A pipeline is a plan for how much time each execution unit is busy, not a set of overlapping streams. Stream concurrency decides which whole kernels run at the same time on different streaming multiprocessors. Unit-level pipelining decides which instructions occupy the asynchronous copy path, the matrix pipe, the vector and special-function units, shared-memory bandwidth, and issue slots at each moment.
+A pipeline is a plan for how much time each execution unit is busy, not a set of overlapping streams. Stream concurrency decides which whole kernels may run at the same time, on different streaming multiprocessors or co-resident on the same one when their resource occupancy allows; the scheduler, not the programmer, decides co-residency. Unit-level pipelining decides which instructions occupy the asynchronous copy path, the matrix pipe, the vector and special-function units, shared-memory bandwidth, and issue slots at each moment.
 
-Those two levels answer different questions. Concurrency can hide one kernel behind another only when the kernels are independent and there are enough multiprocessors to host them. Pipelining can hide a dependency inside one kernel only when the dependent work uses a different unit, and the handoff between stages is explicit.
+Those two levels answer different questions. Concurrency can hide one kernel behind another only when the kernels are independent and resources exist to host them, whether on separate multiprocessors or by co-residency on one. Pipelining can hide a dependency inside one kernel only when the dependent work uses a different unit, and the handoff between stages is explicit.
 
 State the steady state explicitly: for each unit `u`, `duty(u) = sum over stages assigned to u of time that stage occupies u / total steady-state time`. A schedule is feasible when no unit exceeds `duty = 1` and the buffers and register budget fit. Anything else is a wish.
 
-If no feasible schedule fills the critical unit, the answer is not a better schedule. It is less work on that unit, which is an algorithm-level decision (see Fill or shrink).
+If no feasible schedule keeps the interval-setting unit within its service time, the answer is not a better schedule. It is less work on that unit or on the dependency that sets the interval, which is an algorithm-level decision (see Fill or shrink). The interval-setting unit is the one with the largest per-iteration service time under the depth and buffer constraints; underfill on any other unit is not evidence of excess work.
 
 ## Scope of the labels
 
@@ -136,7 +136,7 @@ Decide with the ledger, not by preference:
 
 1. Enumerate the stage assignments, role splits, and depths that the resource budgets allow.
 2. Compute `max_u duty(u)` for each. If some schedule satisfies `duty <= 1` with acceptable fill and drain, choose the best schedule and stop.
-3. If no feasible schedule fills the critical unit, the unit's work exceeds the available time. Reduce the algorithmic work on that unit: fewer operations, fewer passes over the same data, a different decomposition of the same operator, or a format that changes what the unit must do.
+3. If no feasible schedule fills the unit that sets the initiation interval, that interval is longer than the work allows. Reduce the algorithmic work on the limiting unit, or shorten the dependency that sets the interval: fewer operations, fewer passes over the same data, a different decomposition of the same operator, or a format that changes what the unit must do. Do not shrink an underfilled unit that is not the limiter. With 1 ms of matrix work and 2 ms of vector work, the matrix pipe runs at 50% duty, and halving matrix work only lowers its duty without changing throughput.
 4. Charge the cost of the work reduction: added preprocessing, changed accuracy, extra memory, or a different operator family. A reduction that changes semantics is a class change and belongs to the algebra and numerical skills.
 
 This is the difference between scheduling and algorithm and kernel co-design. The schedule sees the work it is given. When the resource ratios between units change across generations, the unit that was cheap becomes the binding constraint and the algorithm itself must change.

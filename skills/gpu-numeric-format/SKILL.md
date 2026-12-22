@@ -39,11 +39,11 @@ Four families cover most narrow-format work. Each is defined by the shape of its
 | Family | Error shape | Strength | Weakness |
 |:---|:---|:---|:---|
 | Uniform affine integer | absolute, set by the range divided by `2^bits` | optimal step for a tight, bounded range; cheap unpack | a single outlier widens the step for every element in the scale group |
-| Floating point with a shared exponent per group | relative, roughly uniform across magnitudes | tolerates wide dynamic range | mantissa width limits close values; no range headroom for unbounded tails |
-| Block-scaled micro-float | per-block relative error, set by the block maximum | narrow blocks recover precision when energy is locally uniform | precision collapses when one element dominates its block |
+| Floating point with a per-element exponent | relative, roughly uniform across magnitudes | tolerates wide dynamic range | mantissa width limits close values; no range headroom for unbounded tails |
+| Block-scaled micro-float, exponent shared per block | absolute step set by the block maximum, so relative error grows for small elements | narrow blocks recover precision when energy is locally uniform | small values in a block dominated by one large element round toward zero |
 | Weight-only narrow storage with wider activations | relative error concentrated on the weight path | large weight-traffic reduction with a wide, safe activation path | the weight unpack runs on every use; the compute stays wide |
 
-For each candidate record: the representable range, the mantissa or step behavior, whether the exponent is shared and at what granularity, and which accumulator the product feeds. A format that fits one role usually does not fit another: weights, activations, key-value state, gradients, and optimizer state have different distributions and different sensitivities.
+An exponent shared by a group is block-floating-point behavior, not per-element floating-point behavior: the group's largest magnitude sets the step, so small values inside a large-magnitude group can round toward zero. Record which of the two the candidate uses. For each candidate record: the representable range, the mantissa or step behavior, whether the exponent is shared and at what granularity, and which accumulator the product feeds. A format that fits one role usually does not fit another: weights, activations, key-value state, gradients, and optimizer state have different distributions and different sensitivities.
 
 ## Distribution observables
 
@@ -63,8 +63,8 @@ A single global maximum is not a distribution. A per-channel maximum explains wh
 
 An orthogonal basis transform preserves the spectrum and changes only how the energy is distributed across entries. That is the whole mechanism, and it is also the whole limitation:
 
-- It reduces coherence, so a scale shared across many elements captures the range better.
-- It cannot change the rank. A transform that claims to help a low-rank matrix is claiming the wrong property.
+- A chosen transform may reduce coherence, so a scale shared across many elements captures the range better. Orthogonality alone does not guarantee that reduction: the identity transform is orthogonal and changes nothing, and some transforms increase concentration. Require measured or modeled coherence before and after, and credit the transform only when the reduction pays for its cost.
+- It cannot change the rank, so it cannot substitute for a low-rank re-expression. Rank does not decide eligibility either: a low-rank operand can still be coherent, and whether to transform it is decided by measured coherence and cost, not by rank.
 - It benefits most when the operand is coherent: a few large entries or channel-wise outliers. For an already incoherent operand, the benefit approaches zero while the transform cost remains.
 - It mixes channels, so a per-channel scale calibrated before the transform no longer describes the transformed values and cannot be carried across it. Scales calibrated on the transformed values are valid quantizer parameters, but they must be re-derived after the transform and that extra calibration cost must be charged. A full-width transform also invalidates any scale a consumer computed in the original basis.
 - Its cost includes the butterfly or matrix multiply, the extra pass over the data, the layout change, and the accumulator headroom the transform itself needs.

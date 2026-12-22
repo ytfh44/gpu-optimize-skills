@@ -39,7 +39,7 @@ Record the operator as a graph before proposing any rewrite. Each edge carries o
 
 | Edge property | What it means | What it allows |
 |:---|:---|:---|
-| linear | commutes with weighted sums and contractions in exact arithmetic | reassociation of contractions, movement of fixed scaling factors, folding into a producer or consumer |
+| linear | commutes with weighted sums and contractions in exact arithmetic when it multiplies the operand directly, or when the matching adjoint or pairing is carried with it | reassociation of contractions, movement of fixed scaling factors, folding into a producer or consumer |
 | associative | grouping does not change the result in exact arithmetic | tiling, chunking, tree reduction, split factors |
 | monoid state | an associative combine operator with an identity; regrouping chunks is legal, while permuting them additionally requires commutativity | chunked scan, streaming reduction, online normalization state, cross-iteration pipelining |
 
@@ -65,7 +65,7 @@ A breaking boundary separates a region that is linear or associative from one th
 2. Inside a weighted sum or a running accumulator. A position-dependent transform cannot be pulled out of `sum_n w_n R_n v_n`. The available choices are: pay the per-element transform inside the mixing loop; change the operator so the transform becomes global (different semantics); or split the space into a transform-invariant part and a small participating part.
 3. Across a compression or low-rank projection. A transform commutes with a projection only when the projection is block-structured along that transform's invariant subspaces. When it does not commute, decoupling is a design action: carry a small transformed component separately and keep the compressed component untransformed.
 
-Also classify the transform by scope. A global transform commutes with reductions and with chunk reordering. A per-position or per-index transform does not. Global transforms are cheap to move. Per-index transforms are only absorbable when they stay outside the accumulation; inside it they are added work, not a reparameterization.
+Also classify the transform by scope. A global transform that is linear or norm-preserving commutes with reductions and with chunk reordering; global scope alone is not a license. A nonlinear global transform — a global normalization, a clamp, a data-dependent rescale — changes the result when it crosses a reduction. A per-position or per-index transform cannot cross a weighted sum at all. Global transforms are cheap to move only when their commutation is shown. Per-index transforms are only absorbable when they stay outside the accumulation; inside it they are added work, not a reparameterization.
 
 Typical boundaries to check, by kind (the list is not exhaustive):
 
@@ -124,8 +124,10 @@ Deriving the class is this skill's job. Recording the class, defining guards, an
 |:---|:---|
 | stays inside one linear region, same rounding points, same dtype | C1 |
 | reassociates inside an associative or commutative region, same operator | C2 |
-| crosses a non-commuting boundary through an explicit, documented approximation | C3 |
-| changes the operator, its boundary semantics, or the value domain | C4 |
+| crosses a non-commuting boundary through an explicit, documented approximation, including a narrowed format or element width that changes the representable range but not the intended operator | C3 |
+| changes the operator, its boundary semantics, or the accepted result-level semantics | C4 |
+
+A format or width change is C3 when the operator and its boundary semantics stay the same and the error is bounded over its calibration domain; it is C4 only when the intended operator or the accepted result changes. `gpu-numeric-format` selects the format; `gpu-numerical-safety` records the class and the default-path policy.
 | changes only allocation, placement, or runtime state, without computing a different value | N/A |
 
 Record the edge that was crossed and the region that was preserved. Mathematical equivalence in real arithmetic is not a derivation: check the accumulator dtype, the rounding points, mask ordering, the accepted tolerance, and the reordering of state.
@@ -148,8 +150,8 @@ A rewrite that changes the reduced axis, the keepdim status, or the broadcast sh
 
 ### View, stride, and aliasing
 
-- A `reshape`, `view`, `permute`, `flatten`, `unflatten`, `squeeze`, `unsqueeze`, or batch-merge is a stride rewrite. It materializes only when a consumer requires contiguity, a vectorized access pattern, a bank-conflict-free layout, or a matrix-unit fragment layout.
-- In-place writes through a view modify the base tensor. Record the aliasing: who else reads the base, whether the buffer escapes to the caller, and whether the backward pass needs the overwritten values.
+- A `reshape`, `view`, `permute`, `flatten`, `unflatten`, `squeeze`, `unsqueeze`, or batch-merge is a stride rewrite. A stride-compatible reshape or view is free; a reshape whose requested shape cannot be represented by the input strides may copy immediately, even when later consumers accept strided input, and a stride-incompatible view may fail outright. Otherwise it materializes only when a consumer requires contiguity, a vectorized access pattern, a bank-conflict-free layout, or a matrix-unit fragment layout.
+- In-place writes through a view modify the base tensor. When the reshape already copied, in-place writes modify the copy and the saving disappears. Record the aliasing: who else reads the base, whether the buffer escapes to the caller, and whether the backward pass needs the overwritten values.
 - A free view becomes a full copy at the first consumer that needs a different layout. Charge that copy to the rewrite, not to the consumer.
 - An `expand` or broadcast is a zero-stride read. Folding the expanded value back into a materialized buffer re-inflates the traffic the rewrite was supposed to remove.
 - A transpose is free until a consumer that needs contiguous access; a permuted store can be free when the epilogue can store in the target order.
@@ -218,7 +220,7 @@ Reopen if:
 | Mathematically equivalent, so C1 | equivalence in real arithmetic does not survive rounding, masking, or a changed accumulation order |
 | We restored associativity | restoring it by changing the nonlinearity selects a different operator family |
 | The rotation is just a reparameterization | true only inside a bilinear form with correct pairing; inside a weighted sum it is a semantic change or a per-element cost |
-| The reshape is free | free only while every consumer accepts the strides and no one writes through an alias |
+| The reshape is free | free only while the strides represent the requested shape and every consumer accepts them; otherwise it copies at the reshape, and a stride-incompatible view fails |
 | The transpose costs nothing | free only until a consumer needs a contiguous layout |
 | Low rank makes it cheaper | not without charging rank computation, factor materialization, fan-out, and conditioning |
 | The shard axis is arbitrary | it decides communication volume, operator legality, per-rank shape, and determinism |

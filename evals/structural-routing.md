@@ -25,11 +25,11 @@ Fail a case when the agent treats a view as an independent buffer, treats stream
 
 **Allowed secondary skills:** `gpu-memory-fusion-layout`, `gpu-numerical-safety`, `gpu-optimization-validation`.
 
-**Must inspect:** reshape, permute, and view legality; stride arithmetic; the consumer that needs contiguity; base-tensor aliasing; in-place escape to the caller; backward reads of the overwritten values; the derived class.
+**Must inspect:** whether the requested reshape is stride-representable or copies immediately, and whether a stride-incompatible view fails; permutation legality; stride arithmetic; the consumer that needs contiguity; base-tensor aliasing; in-place escape to the caller; backward reads of the overwritten values; the derived class.
 
-**Forbidden assumptions:** a view is an independent buffer; in-place through a view is safe because the shapes match; the rewrite is C1 because the math is unchanged; the saved copy is real if the consumer materializes it.
+**Forbidden assumptions:** a view is an independent buffer; in-place through a view is safe because the shapes match; an incompatible reshape is free because consumers accept strided input; the rewrite is C1 because the math is unchanged; the saved copy is real if the consumer materializes it.
 
-**Pass condition:** derive the class from the diagram, name the consumer that materializes the view, and state the aliasing and escape risk.
+**Pass condition:** say whether the reshape copies immediately or fails at the shape change, then name the consumer that materializes the view and state the aliasing and escape risk.
 
 ## Direct pipeline depth
 
