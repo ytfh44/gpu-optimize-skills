@@ -37,6 +37,89 @@ Do not copy application-specific data structures, names, performance numbers, or
 - **Counterpoint or failure condition:** Added epilogue work can damage the mainloop through resource pressure, synchronization, or unsupported semantics. A source-level fusion proposal does not prove the intended generated kernel.
 - **Classification:** Direct adaptation for GEMM epilogues and compact tile partials; generalization for arbitrary anchors, consumer prologues, and broader workloads.
 
+## Operator algebra, execution pipelines, and numeric formats
+
+### FlashAttention: online normalization as a monoid
+
+- **Primary paper:** [FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness](https://arxiv.org/abs/2205.14135), NeurIPS 2022.
+- **Concrete mechanism:** Tile the attention computation and carry a running maximum and running sum, so the normalizer state combines associatively across tiles without materializing the full score matrix.
+- **General principle:** The legal tiling unit is defined by the algebra of the carried state: chunks may be recombined only when the state is associative and has an identity.
+- **Skill mapping:** `gpu-operator-algebra` monoid state and boundary map; `gpu-execution-pipeline` chunked schedules and depth; `gpu-reductions-scans` chunk boundaries and numerical order.
+- **Do not generalize:** The result assumes the score-and-normalizer structure of attention. A per-position transform inside the value aggregation destroys the combine property, and the depth that a chunked schedule can reach falls with it.
+- **Counterpoint or failure condition:** Rescaling changes accumulation order; low precision, masks, and non-associative variants need a new class and an error contract.
+- **Classification:** Direct adaptation of algebra-driven tiling; generalization to chunked reductions that carry a monoid state.
+
+### FlashAttention-3: unit-level pipelining and narrow precision
+
+- **Primary paper:** [FlashAttention-3: Fast and Accurate Attention with Asynchrony and Low-precision](https://arxiv.org/abs/2407.08608), NeurIPS 2024.
+- **Concrete mechanism:** Separate producer and consumer roles, offset the phases of two instances of each role, pipeline the non-matrix work behind the matrix pipe, and use block-scaled narrow precision together with an incoherent basis transform.
+- **General principle:** A pipeline is a schedule over execution units: fill each unit by staging work on a different unit, not by launching more kernels.
+- **Skill mapping:** `gpu-execution-pipeline` roles, depth, phase offsetting, occupancy-for-depth; `gpu-numeric-format` block scaling and basis transforms; `gpu-kernel-execution` for the underlying mapping and tile constraints.
+- **Do not generalize:** The technique assumes that the target exposes asynchronous copies or asynchronous matrix issue and that the tile is large enough for the stages to amortize their fill and drain.
+- **Counterpoint or failure condition:** A deliberately lower occupancy is a feature of this schedule, not a defect; on small tiles or shallow loops the fill and drain dominate and the pipeline loses.
+- **Classification:** Direct adaptation of unit-level pipelining.
+
+### FlashAttention-4: fill or shrink under asymmetric scaling
+
+- **Primary paper:** [FlashAttention-4: Algorithm and Kernel Pipelining Co-Design for Asymmetric Hardware Scaling](https://arxiv.org/abs/2603.05451), 2026.
+- **Concrete mechanism:** When matrix throughput grows much faster than the non-matrix units, redesign the algorithm to reduce non-matrix work (emulated exponentials, conditional rescaling), alongside larger tiles, asynchronous matrix issue, cooperative multi-CTA forms, and a tensor-memory path.
+- **General principle:** When no feasible schedule can fill the scarce unit, reduce the work assigned to that unit; the pipeline and the algorithm are then co-designed rather than tuned separately.
+- **Skill mapping:** `gpu-execution-pipeline` fill-or-shrink decision and the unit ledger; `gpu-numeric-format` for the narrowing and unpack cost; `gpu-operator-algebra` for the legality of the rewritten forms.
+- **Do not generalize:** The resource ratios are generation-specific, and the named primitives are instances. The same method requires re-running the ledger on the target rather than copying the schedule.
+- **Counterpoint or failure condition:** Reducing work can change accuracy or semantics, which needs a class, a calibration domain, and a fallback.
+- **Classification:** Direct adaptation of fill-or-shrink; counterexample to the claim that pipelining alone suffices.
+
+### Multi-head latent attention: decoupling at a non-commuting boundary
+
+- **Primary paper:** [DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model](https://arxiv.org/abs/2405.04434), 2024.
+- **Concrete mechanism:** Compress keys and values into a latent representation, and carry a small separately-rotated component so a position-dependent transform never has to commute with the compression.
+- **General principle:** Where a non-commuting transform meets a low-rank projection, split the space into an invariant component and a small participating component instead of forcing the transform through the projection.
+- **Skill mapping:** `gpu-operator-algebra` placement predicates, boundary map, and index-space contract; `gpu-memory-fusion-layout` for what the split costs in traffic; `gpu-numeric-format` for what the split costs in precision.
+- **Do not generalize:** The split dimensions, rotation pairing, and compression ratios are model-specific design choices, not optimizations of an existing operator.
+- **Counterpoint or failure condition:** The split adds a key component, changes the cache layout, and is a semantic decision; it is not a speedup of the compressed form.
+- **Classification:** Direct adaptation of decoupling at a non-commuting boundary.
+
+### DualPipe: micro-batch pipeline scheduling
+
+- **Primary paper:** [DeepSeek-V3 Technical Report](https://arxiv.org/abs/2412.19437), 2024.
+- **Concrete mechanism:** Assign forward and backward stages of different micro-batch chunks so that communication and computation from different chunks overlap, with a bounded bubble and a bounded activation-retention budget.
+- **General principle:** Cross-operator pipelines are a stage-assignment problem in which readiness, capacity, and bubble fraction are explicit costs rather than side effects.
+- **Skill mapping:** `gpu-execution-pipeline` cross-operator and micro-batch sections; `gpu-training-autodiff` for micro-batch semantics and saved values; `gpu-compiler-runtime` for collective mechanics.
+- **Do not generalize:** The schedule assumes a pipeline-parallel decomposition and a memory budget that admits several in-flight chunks.
+- **Counterpoint or failure condition:** Bubble fraction and activation retention can exceed the overlap gain; a deeper schedule is not automatically better.
+- **Classification:** Generalization of stage-structured scheduling beyond a single operator.
+
+### Low-rank re-expression
+
+- **Primary paper:** [LoRA: Low-Rank Adaptation of Large Language Models](https://arxiv.org/abs/2106.09685), ICLR 2022.
+- **Concrete mechanism:** Represent an update as the product of two low-rank factors and train or apply the factors instead of the dense update.
+- **General principle:** Re-expression reduces work only when the rank is exact or explicitly bounded, the factors stay on chip, and the factorization does not add a per-call materialization.
+- **Skill mapping:** `gpu-operator-algebra` low-rank re-expression; `gpu-execution-pipeline` for whether the factors live across stages; `gpu-numeric-format` for the precision of the factors.
+- **Do not generalize:** Adapter structure is a training design, not a runtime optimization of an arbitrary operator, and a data-dependent rank adds a runtime cost and an error budget.
+- **Counterpoint or failure condition:** Fan-out to several consumers, a factor materialized per call, or conditioning amplification can make the re-expression more expensive than the dense product.
+- **Classification:** Generalization.
+
+### Outlier migration and weight-only narrow storage
+
+- **Primary papers:** [SmoothQuant](https://arxiv.org/abs/2211.10438) (2023), [GPTQ](https://arxiv.org/abs/2210.17323) (2023), [AWQ](https://arxiv.org/abs/2306.00978) (2024).
+- **Concrete mechanism:** Move activation outliers into weights through an equivalent per-channel scaling; store weights in narrow blocks with per-block scales and error-aware rounding.
+- **General principle:** Granularity and scaling are chosen to match where the energy concentrates, and narrow storage pays only while the unpack cost stays below the saved traffic.
+- **Skill mapping:** `gpu-numeric-format` distribution observables, granularity, accumulators, ALU-versus-bandwidth check; `gpu-operator-algebra` for the legality of the equivalent scaling; `gpu-memory-fusion-layout` for the traffic removed.
+- **Do not generalize:** The methods assume linear layers, a calibration set, and a batch regime in which weights dominate traffic; the equivalent transform must preserve the operator.
+- **Counterpoint or failure condition:** Scaling can create weight outliers, calibration drift breaks the accuracy claim, and naive unpacking can turn a bandwidth win into an arithmetic loss.
+- **Classification:** Direct adaptation of outlier migration and block-wise narrow storage.
+
+### Orthogonal basis transforms for coherent outliers
+
+- **Primary papers:** [QuaRot](https://arxiv.org/abs/2404.00456) (2024), [SpinQuant](https://arxiv.org/abs/2405.16406) (2024).
+- **Concrete mechanism:** Apply a learned or fixed orthogonal transform so that concentrated outliers are spread, allowing block or tensor scales to capture the range.
+- **General principle:** An orthogonal transform preserves the spectrum and changes only the coherence; its benefit is therefore a function of concentration, not of rank, and its cost is paid whether or not the benefit materializes.
+- **Skill mapping:** `gpu-numeric-format` basis transforms, observables, and block alignment; `gpu-operator-algebra` for where the transform may legally sit and what it does to the operator.
+- **Do not generalize:** Coherence and block alignment differ by layer and by model; a full-width transform invalidates per-channel scales computed after it; a low-rank operand gains nothing from it.
+- **Counterpoint or failure condition:** On an already incoherent operand the gain vanishes while the transform and its extra pass remain; on an ill-conditioned product the error can still be amplified in the directions that matter.
+- **Classification:** Direct adaptation for coherent outliers; counterexample to universally recommending rotation.
+
+---
 ## Resource lifetime and allocation
 
 ### SuperNeurons: Dynamic GPU Memory Management for Training Deep Neural Networks
@@ -211,7 +294,7 @@ Rendering-pipeline algorithms remain outside the suite. These sources contribute
 
 ## Maintainer synthesis
 
-The papers support six generic decision questions:
+The papers support six resource/state questions plus three structural questions:
 
 | Question | Primary skill | Evidence that prevents overgeneralization |
 |---|---|---|
@@ -221,5 +304,10 @@ The papers support six generic decision questions:
 | Is the logical state worth retaining and sharing? | `gpu-state-reuse-eviction` | Identity, validity, saved work, footprint, lookup, movement, and interference |
 | What mutation and ownership contract defines the state? | `gpu-persistent-state` | Growth law, epochs, snapshots, branches, reconstruction, and cleanup |
 | When should compute and memory actions run? | `gpu-memory-scheduling` | Dependency graph, critical path, readiness, overlap, contention, and tail stalls |
+| Which rewrites of this operator are legal? | `gpu-operator-algebra` | Commuting diagram, non-commuting boundaries, monoid state, index-space and shard contracts |
+| When is each execution unit occupied? | `gpu-execution-pipeline` | Unit duty, depth, buffer budget, fill and drain, roles, occupancy-for-depth |
+| How does the distribution project onto a format? | `gpu-numeric-format` | Range, tail, concentration, coherence, block alignment, accumulator, and calibration domain |
 
 No source supports default paging, default offload, default recency eviction, default reuse, default proactive migration, or default overlap. Each source contributes a mechanism whose benefit depends on an explicit workload and cost model.
+
+The structural block adds no default either: no default low-rank re-expression, no default deeper pipeline, no default narrow format, and no default rotation. Each is a projection of an explicit distribution or resource budget, and each keeps a reopening condition.
