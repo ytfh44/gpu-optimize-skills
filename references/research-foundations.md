@@ -93,9 +93,9 @@ Do not copy application-specific data structures, names, performance numbers, or
 
 - **Primary paper:** [LoRA: Low-Rank Adaptation of Large Language Models](https://arxiv.org/abs/2106.09685), ICLR 2022.
 - **Concrete mechanism:** Represent an update as the product of two low-rank factors and train or apply the factors instead of the dense update.
-- **General principle:** Re-expression reduces work only when the rank is exact or explicitly bounded, the factors stay on chip, and the factorization does not add a per-call materialization.
+- **General principle:** Re-expression reduces work only when the removed computation outweighs the factor traffic, the per-call materialization, and the rank computation; the rank must be exact or explicitly bounded, but the factors need not stay on chip.
 - **Skill mapping:** `gpu-operator-algebra` low-rank re-expression; `gpu-execution-pipeline` for whether the factors live across stages; `gpu-numeric-format` for the precision of the factors.
-- **Do not generalize:** Adapter structure is a training design, not a runtime optimization of an arbitrary operator, and a data-dependent rank adds a runtime cost and an error budget.
+- **Do not generalize:** Adapter structure is a training design, not a runtime optimization of an arbitrary operator; a data-dependent rank adds a runtime cost, and an error budget only when the factorization approximates the operator.
 - **Counterpoint or failure condition:** Fan-out to several consumers, a factor materialized per call, or conditioning amplification can make the re-expression more expensive than the dense product.
 - **Classification:** Generalization.
 

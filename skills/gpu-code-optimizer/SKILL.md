@@ -301,21 +301,22 @@ Do not keep tuning because a lower-level knob exists. The objective is the user'
 3. Identify the dominant bottleneck.
 4. Audit memory traffic and intermediate materialization (intermediate-tensor table, the intermediate-tensor audit in gpu-memory-fusion-layout).
 5. Run the six-question resource and state preflight when triggered.
-6. Select one or more anchor operations or dominant resource-state decisions and associate each with its hypothesis.
-7. Find producer-epilogue, consumer-prologue, lifetime, backing, residency, reuse, state, or scheduling candidates at the measured layer.
-8. Find tile-local partial-reduction and layout-conversion candidates when applicable.
-9. Estimate saved bytes, reduced peak, avoided movement or stalls, and added work.
-10. Estimate added registers, local memory, metadata, staging, synchronization, contention, and branch cost.
-11. Implement one factor per variant from the same baseline, preserving the reference path.
-12. **Classify the optimization** using the numerical class (C1–C4, N/A) plus any material semantic/runtime flags (see gpu-numerical-safety).
-13. **Add guard conditions** and document the fallback.
-14. Run correctness tests (forward + backward if applicable).
-15. Report error statistics (see gpu-numerical-safety).
-16. Benchmark (isolated + end-to-end).
-17. Re-classify the bottleneck using gpu-performance-evidence after each accepted change or composition.
-18. Keep the change only if it improves the user's target metric.
-19. Record the decision (see gpu-optimization-validation).
-20. Repeat on the next bottleneck.
+6. Run the structural preflight when triggered and fill the algebraic profile, steady-state plan, and numeric-format plan for the layers it activates; otherwise record why the change is mechanism-only.
+7. Select one or more anchor operations or dominant resource-state decisions and associate each with its hypothesis.
+8. Find producer-epilogue, consumer-prologue, lifetime, backing, residency, reuse, state, or scheduling candidates at the measured layer.
+9. Find tile-local partial-reduction and layout-conversion candidates when applicable.
+10. Estimate saved bytes, reduced peak, avoided movement or stalls, and added work.
+11. Estimate added registers, local memory, metadata, staging, synchronization, contention, and branch cost.
+12. Implement one factor per variant from the same baseline, preserving the reference path.
+13. **Classify the optimization** using the numerical class (C1–C4, N/A) plus any material semantic/runtime flags (see gpu-numerical-safety).
+14. **Add guard conditions** and document the fallback.
+15. Run correctness tests (forward + backward if applicable).
+16. Report error statistics (see gpu-numerical-safety).
+17. Benchmark (isolated + end-to-end).
+18. Re-classify the bottleneck using gpu-performance-evidence after each accepted change or composition.
+19. Keep the change only if it improves the user's target metric.
+20. Record the decision (see gpu-optimization-validation).
+21. Repeat on the next bottleneck.
 
 ---
 

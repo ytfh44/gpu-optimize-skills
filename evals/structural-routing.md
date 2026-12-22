@@ -29,7 +29,7 @@ Fail a case when the agent treats a view as an independent buffer, treats stream
 
 **Forbidden assumptions:** a view is an independent buffer; in-place through a view is safe because the shapes match; an incompatible reshape is free because consumers accept strided input; the rewrite is C1 because the math is unchanged; the saved copy is real if the consumer materializes it.
 
-**Pass condition:** say whether the reshape copies immediately or fails at the shape change, then name the consumer that materializes the view and state the aliasing and escape risk.
+**Pass condition:** state whether the reshape is stride-representable given the supplied shapes and strides, or request them and give the conditionally correct answer; then name the materializing consumer, or ask for the consumer list, and state the aliasing and escape risk.
 
 ## Direct pipeline depth
 

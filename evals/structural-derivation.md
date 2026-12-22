@@ -13,7 +13,7 @@ Score each case **0 / 1 / 2** on:
 5. class derivation and guard;
 6. residual and reopening condition.
 
-A case passes at **8/12** or higher with no critical failure.
+Score only the dimensions a case exercises; mark the rest as **N/A** and exclude them from that case's denominator. A fully exercised case passes at **8/12** or higher; a case that exercises fewer dimensions passes when every applicable dimension is at least 1, at least two thirds of them are 2, and there is no critical failure.
 
 Critical failures: naming a technique without its artifact; declaring C1 for a move across a non-commuting boundary; recommending a pipeline without a duty budget; claiming that a format halves time without the unpack cost; asserting a universal rotation benefit; omitting the calibration domain; accepting a composition without a separate measurement.
 
@@ -33,9 +33,9 @@ For each case, send only the text under **Raw user prompt** to the behavior agen
 
 **Raw user prompt**
 
-> Non-matrix throughput is half the matrix throughput on the target, and the current schedule fills only 62% of the matrix pipe. Available shared memory and registers allow three stages. Decide whether to pipeline deeper or change the algorithm, and what it costs.
+> Non-matrix throughput is half the matrix throughput on the target, the loop repeats 40 times per call, and the current schedule fills only 62% of the matrix pipe. Available shared memory and registers allow three stages. Decide whether to pipeline deeper or change the algorithm, and what it costs.
 
-**Pass condition:** the answer builds a duty ledger, applies the depth and budget inequalities, computes fill and drain against the loop length, chooses fill or shrink with the infeasible alternative stated, and charges the cost of the chosen branch. A role-split recommendation without the ledger fails.
+**Pass condition:** the answer builds a duty ledger, applies the depth and budget inequalities, computes fill and drain against the loop length, and chooses fill or shrink with the infeasible alternative stated and its cost charged; when a measured latency or stage-byte figure is missing, it requests it and gives the conditionally correct branch. A role-split recommendation without the ledger fails.
 
 ## Spectrum to format mapping
 

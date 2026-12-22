@@ -42,9 +42,9 @@ Record the operator as a graph before proposing any rewrite. Each edge carries o
 | linear | commutes with weighted sums and contractions in exact arithmetic when it multiplies the operand directly, or when its matching adjoint or pairing is carried; norm preservation is not a commutation argument, and nonlinear reductions such as max or argmax are not linear | reassociation of contractions, movement of fixed scaling factors, folding into a producer or consumer |
 | associative | grouping does not change the result in exact arithmetic | tiling, chunking, tree reduction, split factors |
 | monoid state | an associative combine operator with an identity; regrouping chunks is legal, while permuting them additionally requires commutativity | chunked scan, streaming reduction, online normalization state, cross-iteration pipelining |
+| non-commuting | a boundary where moving an operation across it changes the result; it describes a boundary-and-operation pair, not an edge by itself | nothing without declaring a new semantic class and its accuracy contract |
 
 Associativity and commutativity are different licenses. A monoid permits regrouping — chunking, tree combination, split factors — but not reordering. Permuting chunks or combining partials out of order additionally requires the operation to commute, and that property needs its own argument. A matrix-valued combine is associative and generally noncommutative.
-| non-commuting | moving an operation across it changes the result | nothing without declaring a new semantic class and its accuracy contract |
 
 For every node, answer:
 
@@ -114,7 +114,7 @@ Masking before versus after a nonlinearity changes NaN propagation, signed zero,
 
 ### Scale in or out of a reduction
 
-Moving a fixed scale inside a reduction is legal only when the reduction is linear, the scale is data-independent, the scale is constant along the reduced axis, and the dtype does not underflow or overflow earlier. A scale that varies along the reduced axis is a weighted reduction, not a scale, and it must stay outside. A data-dependent scale (a per-row maximum, a norm, a quantizer scale) is not a fixed scale either: it must stay outside or be proven equivalent with the same rounding.
+Moving a fixed scale inside a reduction is legal only when the reduction is linear, the scale is data-independent, the scale is constant along the reduced axis, and the dtype does not underflow or overflow earlier. A scale that varies along the reduced axis is part of the weighted reduction: it stays inside the sum as weights and cannot be extracted before the reduction; only a factor constant along the reduced axis may be moved across. A data-dependent scale (a per-row maximum, a norm, a quantizer scale) is not a fixed scale either: it must stay outside or be proven equivalent with the same rounding.
 
 ## Class derivation
 
@@ -124,11 +124,11 @@ Deriving the class is this skill's job. Recording the class, defining guards, an
 |:---|:---|
 | stays inside one linear region without changing evaluation order, rounding points, or dtype; expected bitwise identity | C1 |
 | reassociates inside an associative region, or permutes inside a commutative one, without changing the operator; expected differences bounded by the accepted tolerance | C2 |
-| crosses a non-commuting boundary through an explicit, documented approximation, including a narrowed format or element width that changes the representable range but not the intended operator | C3 |
+| crosses a non-commuting boundary through an explicit, documented approximation, or applies a bounded, documented approximation inside one region — including a narrowed format or element width that changes the representable range but not the intended operator | C3 |
 | changes the operator, its boundary semantics, or the accepted result-level semantics | C4 |
+| changes only allocation, placement, or runtime state, without computing a different value | N/A |
 
 A format or width change is C3 when the operator and its boundary semantics stay the same and the error is bounded over its calibration domain; it is C4 only when the intended operator or the accepted result changes. `gpu-numeric-format` selects the format; `gpu-numerical-safety` records the class and the default-path policy.
-| changes only allocation, placement, or runtime state, without computing a different value | N/A |
 
 Record the edge that was crossed and the region that was preserved. Mathematical equivalence in real arithmetic is not a derivation: check the accumulator dtype, the rounding points, mask ordering, the accepted tolerance, and the reordering of state.
 

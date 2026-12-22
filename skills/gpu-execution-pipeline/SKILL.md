@@ -73,15 +73,15 @@ Feasibility constraints:
 stage_time = stage_work / sustained_rate        # same unit for work and rate
 stage_time = stage_bytes / sustained_bandwidth  # copy stage, bytes and bytes/s
 depth >= ceil(copy_latency / stage_time)        # latency hiding, unit-consistent
-depth * stage_bytes <= shared_memory_budget     # capacity
+depth * stage_bytes <= shared_memory_budget     # stage_bytes sums every distinct buffer of one stage
 register_footprint <= register_budget           # per workgroup
 duty(u) <= 1 for every unit u                   # steady state
 fill + drain << steady_state_time               # amortization
 ```
 
-The depth inequality is meaningful only when the latency and the stage time share a unit. For a copy stage, use bytes and a sustained byte bandwidth; for a compute stage, use its per-stage service time. Do not divide a latency by a byte count, and do not mix operations with bytes.
+The depth inequality is meaningful only when the latency and the stage time share a unit. For a copy stage, use bytes and a sustained byte bandwidth; for a compute stage, use its per-stage service time. Do not divide a latency by a byte count, and do not mix operations with bytes. When a stage uses several independent buffers, sum them into `stage_bytes`; a per-buffer byte count multiplied by depth understates the footprint.
 
-Charge every buffer to the budget that actually limits it. A deeper pipeline that spills registers or shrinks the resident workgroup count has moved the stall, not removed it.
+Charge every buffer to the budget that actually limits it. A deeper pipeline that shrinks the resident workgroup count is not automatically worse: price the lost resident workgroups against the measured duty and wave coverage, and keep it when duty rises while waves remain covered. Spills that add memory traffic are the case that moves the stall rather than removing it.
 
 ## Roles and decoupling
 
@@ -139,7 +139,7 @@ Micro-batch semantics, gradient accumulation, and saved-value legality stay with
 Decide with the ledger, not by preference:
 
 1. Enumerate the stage assignments, role splits, and depths that the resource budgets allow.
-2. Compute `max_u duty(u)` for each. If some schedule satisfies `duty <= 1` with acceptable fill and drain, choose the best schedule and stop.
+2. Compute `max_u duty(u)` for each. If some schedule satisfies `duty <= 1` with acceptable fill and drain and its resulting initiation interval meets the target metric, choose it and stop. Feasibility alone is not success: a serialized schedule also satisfies `duty <= 1` by stretching the interval, and that case belongs to step 3.
 3. If no feasible schedule fills the unit that sets the initiation interval, that interval is longer than the work allows. Reduce the algorithmic work on the limiting unit, or shorten the dependency that sets the interval: fewer operations, fewer passes over the same data, a different decomposition of the same operator, or a format that changes what the unit must do. Do not shrink an underfilled unit that is not the limiter. With 1 ms of matrix work and 2 ms of vector work, the matrix pipe runs at 50% duty, and halving matrix work only lowers its duty without changing throughput.
 4. Charge the cost of the work reduction: added preprocessing, changed accuracy, extra memory, or a different operator family. A reduction that changes semantics is a class change and belongs to the algebra and numerical skills.
 
