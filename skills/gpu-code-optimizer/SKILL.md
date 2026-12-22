@@ -13,13 +13,13 @@ Do not assume a vendor, language, framework, or bottleneck. The same source code
 
 ## Scope of skill names
 
-The skill names used throughout this suite — `gpu-code-optimizer`, `gpu-performance-evidence`, `gpu-numerical-safety`, `gpu-memory-fusion-layout`, `gpu-resource-lifetime-allocation`, `gpu-virtual-memory-fragmentation`, `gpu-memory-tiering-migration`, `gpu-state-reuse-eviction`, `gpu-persistent-state`, `gpu-memory-scheduling`, `gpu-kernel-execution`, `gpu-compiler-runtime`, `gpu-reductions-scans`, `gpu-training-autodiff`, `gpu-optimization-validation` — are conversational routing terms for this skill suite. They may be spoken to the user or to a parent agent, and may appear in pull request descriptions, issue bodies, and decision records attached to a task.
+The skill names used throughout this suite — `gpu-code-optimizer`, `gpu-performance-evidence`, `gpu-numerical-safety`, `gpu-operator-algebra`, `gpu-numeric-format`, `gpu-memory-fusion-layout`, `gpu-resource-lifetime-allocation`, `gpu-virtual-memory-fragmentation`, `gpu-memory-tiering-migration`, `gpu-state-reuse-eviction`, `gpu-persistent-state`, `gpu-memory-scheduling`, `gpu-execution-pipeline`, `gpu-kernel-execution`, `gpu-compiler-runtime`, `gpu-reductions-scans`, `gpu-training-autodiff`, `gpu-optimization-validation` — are conversational routing terms for this skill suite. They may be spoken to the user or to a parent agent, and may appear in pull request descriptions, issue bodies, and decision records attached to a task.
 
 These skill names **must not** be written into the codebase under optimization. Do not put them into source comments, docstrings, identifiers, variable names, enum values, configuration keys, commit messages, branch names, tags, file names, or generated code. The optimized project has no knowledge of this skill suite; references to it in the codebase would leak an external tooling assumption into the project's own source.
 
 ## Scope of role terms
 
-The role terms `parent`/`orchestrator` (for `gpu-code-optimizer`) and `specialist` (for the other fourteen skills) are internal to this skill suite. They describe how the skills route work to each other, not how the codebase under optimization is structured.
+The role terms `parent`/`orchestrator` (for `gpu-code-optimizer`) and `specialist` (for the other seventeen skills) are internal to this skill suite. They describe how the skills route work to each other, not how the codebase under optimization is structured.
 
 These role terms **must not** be written into the codebase under optimization. Do not name identifiers, types, functions, configuration keys, files, or directories `orchestrator`, `specialist`, `parent_agent`, or any close equivalent just because this skill suite uses those words. When the codebase itself needs a similar concept, use a name that matches the project's own domain vocabulary.
 
@@ -27,6 +27,8 @@ These role terms **must not** be written into the codebase under optimization. D
 
 - [gpu-performance-evidence](../gpu-performance-evidence/SKILL.md) — baseline, profiler evidence, roofline reasoning, bottleneck classification, kernel/allocation audits.
 - [gpu-numerical-safety](../gpu-numerical-safety/SKILL.md) — semantic risk classes, floating-point changes, guard conditions, tolerances, NaN/Inf and boundary behavior.
+- [gpu-operator-algebra](../gpu-operator-algebra/SKILL.md) — algebraic profile, placement of non-commuting operators, class derivation, rank/axis/view/stride contracts, shard-axis and per-rank shape semantics.
+- [gpu-numeric-format](../gpu-numeric-format/SKILL.md) — format classes, scale granularity, basis transforms, accumulators, dequant placement, calibration-domain error budgets.
 - [gpu-memory-fusion-layout](../gpu-memory-fusion-layout/SKILL.md) — intermediate materialization, fusion, layout, locality, global-memory traffic.
 - [gpu-resource-lifetime-allocation](../gpu-resource-lifetime-allocation/SKILL.md) — logical liveness, peak overlap, transient aliasing, pooling, workspace, materialization, rematerialization.
 - [gpu-virtual-memory-fragmentation](../gpu-virtual-memory-fragmentation/SKILL.md) — allocatability, fragmentation, logical/physical contiguity, page granularity, VMM, indirection, stitching, compaction.
@@ -34,6 +36,7 @@ These role terms **must not** be written into the codebase under optimization. D
 - [gpu-state-reuse-eviction](../gpu-state-reuse-eviction/SKILL.md) — state identity, validity, sharing, admission, retention, invalidation, logical eviction.
 - [gpu-persistent-state](../gpu-persistent-state/SKILL.md) — cross-call state growth, mutation, ownership, snapshots, branches, rollback, checkpoints, cleanup.
 - [gpu-memory-scheduling](../gpu-memory-scheduling/SKILL.md) — joint timing of compute, allocation, mapping, movement, rematerialization, barriers, and reclamation.
+- [gpu-execution-pipeline](../gpu-execution-pipeline/SKILL.md) — unit-level duty, buffer depth, producer/consumer roles, occupancy-for-depth, fill/drain, cross-operator and micro-batch pipelines, fill-or-shrink.
 - [gpu-kernel-execution](../gpu-kernel-execution/SKILL.md) — thread/workgroup mapping, tiling, matrix units, registers, shared memory, occupancy, synchronization, atomics.
 - [gpu-compiler-runtime](../gpu-compiler-runtime/SKILL.md) — torch.compile/Inductor, JAX/XLA, Triton compilation, graph breaks, launch overhead, graphs, transfers, multi-GPU runtime.
 - [gpu-reductions-scans](../gpu-reductions-scans/SKILL.md) — reductions, scans, prefix operations, recurrence, streaming state, chunk boundaries.
@@ -68,6 +71,12 @@ Add `gpu-reductions-scans` for any associative reduction, prefix operation, scan
 
 Add `gpu-training-autodiff` whenever gradients are required. A forward-only speedup is insufficient evidence for a training path.
 
+Add `gpu-operator-algebra` when a proposal reassociates a contraction, folds or unfolds a tensor rank, changes axis roles or view/stride semantics, moves a non-commuting operator (normalization, position encoding, activation, mask, cast, rounding) across a boundary, or partitions a dimension across devices. It derives the numerical class of the rewrite as an input; `gpu-numerical-safety` owns the class record, the guard, and the default-path policy.
+
+Add `gpu-execution-pipeline` when the question is stage structure, buffer depth, producer/consumer roles, deliberate occupancy reduction for depth, fill and drain amortization, or cross-operator and micro-batch overlap, or when no schedule can fill a measured critical unit. Mapping, tiling, and resource mechanics stay in `gpu-kernel-execution`; one-shot dependency timing stays in `gpu-memory-scheduling`; collective mechanics stay in `gpu-compiler-runtime`.
+
+Add `gpu-numeric-format` when a change alters element width, format class, scale granularity, basis transform, or accumulator, or when a peak or traffic reduction depends on narrowing a format. Tolerance policy, error reporting, and the C1–C4 gate stay with `gpu-numerical-safety`.
+
 Finish production-facing changes with `gpu-optimization-validation`.
 
 ## Resource and state preflight
@@ -83,19 +92,30 @@ Run these six questions when memory capacity, allocation, movement, reuse, or cr
 
 Answer unknown questions with a measurement or a specialist handoff. Do not fill them with default paging, offload, recency eviction, reuse, or overlap assumptions.
 
+## Structural preflight
+
+Run these three questions when a rewrite moves a non-commuting operator, reassociates or refolds an operator, changes axis or view semantics, changes iteration or stage structure, or changes numeric format and element width. Do not activate all three when the answers are trivial.
+
+1. **Algebra**: Which operations commute across the edges in question, which state is an associative or monoid state, and where are the non-commuting boundaries? Which axis roles, output rank and keepdim, view and stride identities, and shard axis does the change touch?
+2. **Steady state**: Is this a one-shot graph or a repeating, stage-structured schedule? Which unit is critical, what depth fits the shared-memory and register budget, and what are the fill and drain costs?
+3. **Format**: Which format class per tensor role, at which scale granularity and basis, with which accumulator, over which calibration domain, and where does the error land in the directions the consumer uses?
+
+Answer an unknown question with a probe or a specialist handoff, not with an assumption. Record why a question was skipped when the change is mechanism-only.
+
 ## Mandatory sequence
 
 1. Establish a known-correct reference and the accepted semantic/numerical contract.
 2. Record the target hardware, software stack, shapes, dtypes, layouts, modes, and target metric.
 3. Measure the current end-to-end path and identify the dominant cost.
 4. Run the resource and state preflight when its trigger is present.
-5. Select a small portfolio of bottleneck hypotheses when the evidence is ambiguous; make each variant one smallest useful change.
-6. Estimate what work, traffic, capacity pressure, or exposed stall the change removes and what cost it adds.
-7. Classify semantic risk and define guards/fallbacks before promoting a fast path.
-8. Implement or propose the change.
-9. Verify that the compiler/runtime actually produced the intended lowering or mechanism.
-10. Re-run correctness, isolated benchmarks, and end-to-end benchmarks.
-11. Re-classify the bottleneck after each accepted change. Keep a change only if it improves the user's actual target metric.
+5. Run the structural preflight when its trigger is present, and fill the algebraic profile, steady-state plan, and numeric-format plan for the layers it activates. Otherwise record why the change is mechanism-only.
+6. Select a small portfolio of bottleneck hypotheses when the evidence is ambiguous; make each variant one smallest useful change.
+7. Estimate what work, traffic, capacity pressure, or exposed stall the change removes and what cost it adds.
+8. Classify semantic risk and define guards/fallbacks before promoting a fast path.
+9. Implement or propose the change.
+10. Verify that the compiler/runtime actually produced the intended lowering or mechanism.
+11. Re-run correctness, isolated benchmarks, and end-to-end benchmarks.
+12. Re-classify the bottleneck after each accepted change. Keep a change only if it improves the user's actual target metric.
 
 ## Hypothesis portfolio and search rounds
 
@@ -221,18 +241,21 @@ Treat performance claims as hypotheses until measured. Do not use tolerance rela
 
 Use this order as a default, then override it when measurements disagree:
 
+Structural rewrites — algebraic re-expression, steady-state pipelining, and format narrowing — can override this order when the evidence shows that the reference formulation's traffic or critical unit is the limiter.
+
 1. Remove unnecessary full-buffer materialization and transfers.
-2. Reduce peak live overlap, unsafe over-retention, and avoidable rematerialization or movement.
-3. Repair allocatability, residency, and scheduling stalls when evidence shows they are limiting.
-4. Remove avoidable launch/operator boundaries around cheap work.
-5. Fuse cheap transforms into a producer epilogue or consumer prologue when resource cost remains acceptable.
-6. Replace full intermediates with compact partials or algorithm-local streaming state.
-7. Stabilize pipeline layout and improve coalescing/locality.
-8. Reduce runtime dispatch, allocation, transfer, and graph-break overhead.
-9. Improve matrix/tensor/vector unit utilization where the kernel is compute-bound or underutilized.
-10. Reduce synchronization, atomics, and communication serialization.
-11. Tune tile sizes, workgroup mapping, registers, shared memory, and occupancy.
-12. Specialize common shapes only with explicit guards and a correct fallback.
+2. Narrow the element width or format of the dominant traffic when the measured error budget and calibration domain admit it, then recompute arithmetic intensity.
+3. Reduce peak live overlap, unsafe over-retention, and avoidable rematerialization or movement.
+4. Repair allocatability, residency, and scheduling stalls when evidence shows they are limiting.
+5. Remove avoidable launch/operator boundaries around cheap work.
+6. Fuse cheap transforms into a producer epilogue or consumer prologue when resource cost remains acceptable.
+7. Replace full intermediates with compact partials or algorithm-local streaming state.
+8. Stabilize pipeline layout and improve coalescing/locality.
+9. Reduce runtime dispatch, allocation, transfer, and graph-break overhead.
+10. Improve matrix/tensor/vector unit utilization where the kernel is compute-bound or underutilized.
+11. Reduce synchronization, atomics, and communication serialization.
+12. Tune tile sizes, workgroup mapping, registers, shared memory, and occupancy.
+13. Specialize common shapes only with explicit guards and a correct fallback.
 
 This ladder is not a law. A 3 µs launch-bound kernel and a 3 ms bandwidth-bound kernel require different actions. A profiler can move any item to the top.
 
@@ -278,21 +301,22 @@ Do not keep tuning because a lower-level knob exists. The objective is the user'
 3. Identify the dominant bottleneck.
 4. Audit memory traffic and intermediate materialization (intermediate-tensor table, the intermediate-tensor audit in gpu-memory-fusion-layout).
 5. Run the six-question resource and state preflight when triggered.
-6. Select one or more anchor operations or dominant resource-state decisions and associate each with its hypothesis.
-7. Find producer-epilogue, consumer-prologue, lifetime, backing, residency, reuse, state, or scheduling candidates at the measured layer.
-8. Find tile-local partial-reduction and layout-conversion candidates when applicable.
-9. Estimate saved bytes, reduced peak, avoided movement or stalls, and added work.
-10. Estimate added registers, local memory, metadata, staging, synchronization, contention, and branch cost.
-11. Implement one factor per variant from the same baseline, preserving the reference path.
-12. **Classify the optimization** using the numerical class (C1–C4, N/A) plus any material semantic/runtime flags (see gpu-numerical-safety).
-13. **Add guard conditions** and document the fallback.
-14. Run correctness tests (forward + backward if applicable).
-15. Report error statistics (see gpu-numerical-safety).
-16. Benchmark (isolated + end-to-end).
-17. Re-classify the bottleneck using gpu-performance-evidence after each accepted change or composition.
-18. Keep the change only if it improves the user's target metric.
-19. Record the decision (see gpu-optimization-validation).
-20. Repeat on the next bottleneck.
+6. Run the structural preflight when triggered and fill the algebraic profile, steady-state plan, and numeric-format plan for the layers it activates; otherwise record why the change is mechanism-only.
+7. Select one or more anchor operations or dominant resource-state decisions and associate each with its hypothesis.
+8. Find producer-epilogue, consumer-prologue, lifetime, backing, residency, reuse, state, or scheduling candidates at the measured layer.
+9. Find tile-local partial-reduction and layout-conversion candidates when applicable.
+10. Estimate saved bytes, reduced peak, avoided movement or stalls, and added work.
+11. Estimate added registers, local memory, metadata, staging, synchronization, contention, and branch cost.
+12. Implement one factor per variant from the same baseline, preserving the reference path.
+13. **Classify the optimization** using the numerical class (C1–C4, N/A) plus any material semantic/runtime flags (see gpu-numerical-safety).
+14. **Add guard conditions** and document the fallback.
+15. Run correctness tests (forward + backward if applicable).
+16. Report error statistics (see gpu-numerical-safety).
+17. Benchmark (isolated + end-to-end).
+18. Re-classify the bottleneck using gpu-performance-evidence after each accepted change or composition.
+19. Keep the change only if it improves the user's target metric.
+20. Record the decision (see gpu-optimization-validation).
+21. Repeat on the next bottleneck.
 
 ---
 
@@ -301,23 +325,24 @@ Do not keep tuning because a lower-level knob exists. The objective is the user'
 Use this ranking unless measurements show otherwise:
 
 1. Remove full-buffer intermediate materialization (see gpu-memory-fusion-layout).
-2. Reduce peak live overlap or reconstructable retention when capacity is limiting (see gpu-resource-lifetime-allocation).
-3. Fuse cheap work into producer epilogues or consumer prologues (see gpu-memory-fusion-layout).
-4. Replace full intermediates with compact tile partials or algorithm-local streaming state (see gpu-reductions-scans).
-5. Remove redundant layout conversions (see gpu-memory-fusion-layout).
-6. Improve memory coalescing and locality (see gpu-memory-fusion-layout).
-7. Repair measured allocatability, migration, reuse, or scheduling stalls with the matching specialist.
-8. Reduce launch count and runtime overhead (gpu-performance-evidence, gpu-compiler-runtime).
-9. Improve tensor/matrix/vector unit utilization (see gpu-kernel-execution).
-10. Reduce synchronization and atomics (see gpu-kernel-execution).
-11. Tune tile size, occupancy, registers, and shared/local memory (see gpu-kernel-execution).
-12. Specialize for common shapes with safe fallbacks (see gpu-numerical-safety).
+2. Narrow the element width or format of the dominant traffic when the error budget and calibration domain admit it, and recompute arithmetic intensity (see gpu-numeric-format).
+3. Reduce peak live overlap or reconstructable retention when capacity is limiting (see gpu-resource-lifetime-allocation).
+4. Fuse cheap work into producer epilogues or consumer prologues (see gpu-memory-fusion-layout).
+5. Replace full intermediates with compact tile partials or algorithm-local streaming state (see gpu-reductions-scans).
+6. Remove redundant layout conversions (see gpu-memory-fusion-layout).
+7. Improve memory coalescing and locality (see gpu-memory-fusion-layout).
+8. Repair measured allocatability, migration, reuse, or scheduling stalls with the matching specialist.
+9. Reduce launch count and runtime overhead (gpu-performance-evidence, gpu-compiler-runtime).
+10. Improve tensor/matrix/vector unit utilization (see gpu-kernel-execution).
+11. Reduce synchronization and atomics (see gpu-kernel-execution).
+12. Tune tile size, occupancy, registers, and shared/local memory (see gpu-kernel-execution).
+13. Specialize for common shapes with safe fallbacks (see gpu-numerical-safety).
 
 ---
 
 ## Completion gate
 
-Before presenting a production optimization, route through [gpu-optimization-validation](../gpu-optimization-validation/SKILL.md). For C2+ numerical changes, also route through [gpu-numerical-safety](../gpu-numerical-safety/SKILL.md). For training, route through [gpu-training-autodiff](../gpu-training-autodiff/SKILL.md). For resource or runtime-state policies, include only the applicable lifetime, backing, residency, reuse, state-contract, and scheduling acceptance fields.
+Before presenting a production optimization, route through [gpu-optimization-validation](../gpu-optimization-validation/SKILL.md). For C2+ numerical changes, also route through [gpu-numerical-safety](../gpu-numerical-safety/SKILL.md); for any structural rewrite, record the derived class and guard there even when the class is C1. For training, route through [gpu-training-autodiff](../gpu-training-autodiff/SKILL.md). For resource or runtime-state policies, include only the applicable lifetime, backing, residency, reuse, state-contract, and scheduling acceptance fields. For structural changes, route through `gpu-operator-algebra`, `gpu-execution-pipeline`, or `gpu-numeric-format` as triggered, and include their records in the decision record.
 
 ## Final check
 
@@ -333,3 +358,6 @@ Before presenting the result, verify:
 - Resource and state claims distinguish logical lifetime, physical backing, residency, logical reuse, mutation semantics, and scheduling when applicable.
 - Failure cases and remaining bottlenecks are listed.
 - A measurement plan is included so the claim can be independently verified.
+- The rewrite class is derived from the commuting diagram rather than asserted.
+- The steady-state depth and occupancy choice is justified by a unit duty and buffer budget.
+- A format change carries a calibration domain and a per-direction error statement.

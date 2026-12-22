@@ -4,6 +4,8 @@ A decomposed Agent Skills suite for evidence-driven GPU compute, resource, and r
 
 Start with `gpu-code-optimizer`. It routes tasks to specialist skills while keeping each activated skill focused.
 
+Three structural specialists — algebraic legality and index-space contracts, unit-level pipelining, and numeric-format selection — decide whether a rewrite is legal and how it should be scheduled before mechanism-level tuning.
+
 The suite targets GPU compute and transferable resource/state-management problems. Graphics rendering pipelines are a non-goal: it does not cover rasterization, shader-stage design, ray tracing, visibility, blending, frame presentation, or visual-quality policy.
 
 ## Skills
@@ -23,6 +25,9 @@ The suite targets GPU compute and transferable resource/state-management problem
 13. `gpu-reductions-scans` — reductions, scans, prefix/recurrence, algorithm-local streaming state.
 14. `gpu-training-autodiff` — backward pass, saved tensors, recomputation, gradients.
 15. `gpu-optimization-validation` — benchmark protocol, acceptance gates, failure records.
+16. `gpu-operator-algebra` — algebraic profile, non-commuting boundary placement, class derivation, rank/axis/view/shard contracts.
+17. `gpu-execution-pipeline` — unit-level duty, buffer depth, producer/consumer roles, occupancy-for-depth, fill/drain, cross-operator pipelines.
+18. `gpu-numeric-format` — format classes, scale granularity, basis transforms, accumulators, calibration-domain error budgets.
 
 Each directory under `skills/` is a standalone skill containing a `SKILL.md` file with YAML frontmatter (`name` and `description`). The layout follows the `skills/<name>/SKILL.md` convention recognized by the [vercel-labs/skills](https://github.com/vercel-labs/skills) CLI.
 
@@ -44,15 +49,19 @@ npx --yes skills@<cli-version> add . --skill '*'
 
 Replace `<cli-version>` with an explicitly reviewed package version. Review the checked-out `SKILL.md` files before wildcard installation; advance the repository commit and CLI version deliberately rather than following a mutable source. Project-scoped installs land in `./<agent>/skills/`; pass `-g` for a global install.
 
+Install the whole suite with `--skill '*'` whenever any skill from it will be loaded: every skill links handoff targets, so a parent-only or single-skill install leaves those links unresolved.
+
 ## Maintainer resources
 
 - [Research foundations](references/research-foundations.md) records source mechanisms, generalizations, counterexamples, and limits. Skill bodies intentionally do not load it.
 - [Memory-management routing evaluations](evals/memory-management-routing.md) defines positive, boundary, and regression cases for fresh-context testing.
 - [Optimization-search autonomy evaluations](evals/optimization-search-autonomy.md) tests hypothesis portfolios, causal probes, mapping reconstruction, scoped negative results, and composition revalidation without requiring named techniques.
+- [Structural routing evaluations](evals/structural-routing.md) tests whether algebraic, pipeline, and format problems reach the right specialist and keep their boundaries.
+- [Structural derivation evaluations](evals/structural-derivation.md) requires a commuting diagram, a unit ledger, or a format budget as an artifact rather than a named technique.
 
 ## Maintainer checks
 
-Run the document-contract tests with `python -m unittest discover -s tests -v`. The fresh-context evaluations remain behavior tests: give an agent only the raw prompt and the parent Skill, then grade the reasoning contract described in the evaluation file.
+Run the document-contract tests with `python -m unittest discover -s tests -v` (use `python3` where `python` is not aliased). The fresh-context evaluations remain behavior tests: give an agent only the raw prompt and the parent Skill, then grade the reasoning contract described in the evaluation file.
 
 ## Reporting Misleading Guidance
 

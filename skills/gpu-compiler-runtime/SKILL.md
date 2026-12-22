@@ -14,6 +14,9 @@ description: Load this skill and follow it when optimizing compiled graphs, fusi
 - [gpu-memory-tiering-migration](../gpu-memory-tiering-migration/SKILL.md) — load for cross-tier placement, residency, and migration policy
 - [gpu-memory-scheduling](../gpu-memory-scheduling/SKILL.md) — load for the joint logical order of compute and memory actions
 - [gpu-kernel-execution](../gpu-kernel-execution/SKILL.md) — load when generated kernels themselves are hot
+- [gpu-operator-algebra](../gpu-operator-algebra/SKILL.md) — load when a graph rewrite moves a boundary, folds a rank, or changes the shard axis
+- [gpu-execution-pipeline](../gpu-execution-pipeline/SKILL.md) — load when stage depth, buffers, roles, or cross-operator overlap are the question
+- [gpu-numeric-format](../gpu-numeric-format/SKILL.md) — load when the graph carries narrow formats or format conversions
 - [gpu-training-autodiff](../gpu-training-autodiff/SKILL.md) — load when compiled backward graphs or training steps are involved
 - [gpu-optimization-validation](../gpu-optimization-validation/SKILL.md) — load to separate cold compile time, warm steady state, and end-to-end results
 
@@ -154,6 +157,10 @@ For multi-GPU programs, inspect communication as part of the dataflow.
 Check: sharding layout, collective placement, communication volume, communication precision, compute-communication overlap, extra transposes before collectives, extra gathers after collectives, redundant replication, peer-to-peer transfer path, host staging, synchronization between devices, load balance across devices.
 
 Do not fuse across a boundary if it delays communication overlap or increases communication volume.
+
+The shard axis, per-rank shape agreement, and whether each operator is legal along a partitioned axis belong to [gpu-operator-algebra](../gpu-operator-algebra/SKILL.md); collective mechanics, placement, and topology stay here. Stage, depth, and overlap budgets come from [gpu-execution-pipeline](../gpu-execution-pipeline/SKILL.md).
+
+Cooperative-issue and staging mechanisms that span several compute units are instances of unit-level pipelining, not requirements: check the primitive's prerequisites and the memory-ordering obligations before using them.
 
 ---
 

@@ -10,6 +10,9 @@ description: Load this skill and follow it when optimizing GPU kernel thread map
 - [gpu-performance-evidence](../gpu-performance-evidence/SKILL.md) — load first to identify the hot kernel and limiting resource
 - [gpu-memory-fusion-layout](../gpu-memory-fusion-layout/SKILL.md) — load for dataflow, coalescing, layout, and fusion decisions around the kernel
 - [gpu-numerical-safety](../gpu-numerical-safety/SKILL.md) — load when reordering reductions, using fast math, or changing precision
+- [gpu-operator-algebra](../gpu-operator-algebra/SKILL.md) — load when the change moves a non-commuting operator, folds a rank, or changes axis, view, or stride semantics
+- [gpu-execution-pipeline](../gpu-execution-pipeline/SKILL.md) — load when stage depth, buffers, producer/consumer roles, or occupancy-for-depth are involved
+- [gpu-numeric-format](../gpu-numeric-format/SKILL.md) — load when element width, format class, or accumulator changes
 - [gpu-compiler-runtime](../gpu-compiler-runtime/SKILL.md) — load when the kernel is compiler-generated or graph/runtime overhead dominates
 - [gpu-optimization-validation](../gpu-optimization-validation/SKILL.md) — load for before/after counters and end-to-end acceptance
 
@@ -133,7 +136,7 @@ A fused kernel can be worse if it saves memory traffic but causes spills, reduce
 
 ---
 
-High occupancy is neither necessary nor sufficient for high performance. Compute-bound matrix kernels may intentionally use many registers and shared memory to maximize reuse. Memory-latency-bound kernels may benefit more from additional resident warps. Use occupancy as a diagnostic constraint and correlate it with stall reasons and achieved throughput.
+High occupancy is neither necessary nor sufficient for high performance. Compute-bound matrix kernels may intentionally use many registers and shared memory to maximize reuse. Memory-latency-bound kernels may benefit more from additional resident warps. Use occupancy as a diagnostic constraint and correlate it with stall reasons and achieved throughput. In a unit-level pipeline, the steady-state metric is the measured duty of the critical unit, not the occupancy percentage (see [gpu-execution-pipeline](../gpu-execution-pipeline/SKILL.md)).
 
 When changing tile size or fusion scope, record:
 
@@ -199,7 +202,7 @@ Common divergence sources include irregular graph degree, variable-length sequen
 
 ## Autotuning discipline
 
-Autotune only after establishing a correct baseline and a stable benchmark. Search dimensions that correspond to real resource trade-offs: tile sizes, lane/workgroup count, pipeline stages, split factors, vector widths, or algorithm variants.
+Autotune only after establishing a correct baseline and a stable benchmark. Confirm the formulation before searching it: a tuning search over a superseded formulation — a wrong rank fold, a non-commuting operator on the wrong side of its boundary, or a format that cannot meet the error budget — spends budget without a reachable optimum. Hand the formulation decision to [gpu-operator-algebra](../gpu-operator-algebra/SKILL.md), [gpu-execution-pipeline](../gpu-execution-pipeline/SKILL.md), or [gpu-numeric-format](../gpu-numeric-format/SKILL.md) first. Search dimensions that correspond to real resource trade-offs: tile sizes, lane/workgroup count, pipeline depth under a duty budget, split factors, vector widths, or algorithm variants.
 
 Record the target device and shape domain for the winning configuration. A configuration tuned on one GPU generation, dtype, or matrix aspect ratio may regress elsewhere. Keep a portable default and guarded specializations where appropriate.
 
@@ -230,7 +233,7 @@ Modern GPUs may support architecture-specific mechanisms for overlapping global-
 - the kernel has a repeated tiled producer/consumer structure;
 - there is enough independent work to overlap transfer latency;
 - memory ordering and synchronization are explicit;
-- added staging buffers do not collapse occupancy;
+- staging buffers and stage depth consume shared memory and registers; a deeper pipeline may require a deliberate occupancy reduction, decided by measured unit duty and buffer depth rather than by an occupancy percentage;
 - profiling shows latency or data movement is a limiting factor.
 
 A typical multi-stage pipeline:
@@ -239,6 +242,10 @@ A typical multi-stage pipeline:
 2. compute tile `i` from a completed stage;
 3. retire/reuse stage `i-1` only after consumers finish;
 4. synchronize with the architecture's required barrier/proxy semantics.
+
+A pipeline is feasible only when the depth hides the feeding unit's latency inside the shared-memory and register budget, and when the steady state keeps the critical unit busy. Record the stages in flight, the bytes staged per stage, the feeding unit's latency and throughput, the resulting duty per unit, and the fill and drain cost. The ledger, and the choice between scheduling and reducing work, belong to [gpu-execution-pipeline](../gpu-execution-pipeline/SKILL.md).
+
+Producer and consumer role separation is a scheduling choice, not a required technique. Asynchronous movement, staged copies, and specialized producer or consumer instances implement that choice on architectures that support them.
 
 Do not copy architecture-specific barrier code mechanically between GPU generations or vendor stacks. Treat it as an implementation of a producer-consumer pipeline whose correctness must be re-established for the target memory model.
 

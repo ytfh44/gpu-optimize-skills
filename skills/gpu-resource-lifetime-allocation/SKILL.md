@@ -14,6 +14,8 @@ description: Load this skill and follow it when optimizing GPU resource lifetime
 - Placement: [gpu-memory-tiering-migration](../gpu-memory-tiering-migration/SKILL.md)
 - Cross-call state semantics: [gpu-persistent-state](../gpu-persistent-state/SKILL.md)
 - Ordering: [gpu-memory-scheduling](../gpu-memory-scheduling/SKILL.md)
+- Pipelined liveness: [gpu-execution-pipeline](../gpu-execution-pipeline/SKILL.md) — stage depth changes live ranges across iterations
+- Numeric format: [gpu-numeric-format](../gpu-numeric-format/SKILL.md) — element width changes peak bytes
 - Training semantics: [gpu-training-autodiff](../gpu-training-autodiff/SKILL.md)
 - Validation: [gpu-optimization-validation](../gpu-optimization-validation/SKILL.md)
 

@@ -12,6 +12,8 @@ description: Load this skill and follow it when reducing GPU global-memory traff
 - [gpu-resource-lifetime-allocation](../gpu-resource-lifetime-allocation/SKILL.md) — load when the problem is cross-graph liveness, pooling, transient aliasing, workspace, or rematerialization planning
 - [gpu-virtual-memory-fragmentation](../gpu-virtual-memory-fragmentation/SKILL.md) — load when the remaining issue is physical backing, contiguity, page granularity, or fragmentation
 - [gpu-kernel-execution](../gpu-kernel-execution/SKILL.md) — load when a fusion changes registers, shared memory, occupancy, or execution mapping
+- [gpu-operator-algebra](../gpu-operator-algebra/SKILL.md) — load when a reshape, permute, view, or axis fold must stay legal, or when fusion moves a non-commuting operator
+- [gpu-numeric-format](../gpu-numeric-format/SKILL.md) — load when a quantize or dequantize step changes element width or scale placement
 - [gpu-compiler-runtime](../gpu-compiler-runtime/SKILL.md) — load when a compiler may already fuse or materialize the operations
 - [gpu-optimization-validation](../gpu-optimization-validation/SKILL.md) — load to measure bytes, kernel count, peak memory, and end-to-end impact
 
@@ -79,7 +81,7 @@ For each large buffer, trace its lifetime from creation to last use. Classify it
 - communication staging;
 - workspace required by a library algorithm.
 
-Estimate traffic removed by a proposal. For an intermediate of `N` elements and element size `s`, removing one full producer store and one consumer load saves roughly `2*N*s` bytes at the logical level, before accounting for cache effects and transaction overhead. This estimate is not proof of speedup, but it provides a falsifiable expectation.
+Estimate traffic removed by a proposal. For an intermediate of `N` elements and element size `s`, removing one full producer store and one consumer load saves roughly `2*N*s` bytes at the logical level, before accounting for cache effects and transaction overhead. This estimate is not proof of speedup, but it provides a falsifiable expectation. Record `s` explicitly: it is the reference element width and a decision variable. A format change moves the byte estimate and the arithmetic intensity, so re-derive the ratio instead of assuming the reference dtype (see [gpu-numeric-format](../gpu-numeric-format/SKILL.md)).
 
 When reuse exists, avoid deleting a materialization that multiple consumers exploit efficiently. A fused producer may force recomputation or duplicate loads in several consumers. Track consumer count and locality, not only buffer size.
 
@@ -134,7 +136,7 @@ Keep the fusion only when the memory round-trips or launch boundaries removed ou
 
 Use a producer epilogue when an anchor produces values that are immediately transformed before storage.
 
-Candidate epilogue work: bias, scale, affine, clamp, activation, residual, mask, cast, quantize, dequantize, pack, store swizzle, local derivative, compact side-output, tile-local partial reduction.
+Candidate epilogue work: bias, scale, affine, clamp, activation, residual, mask, cast, quantize, dequantize, pack, store swizzle, local derivative, compact side-output, tile-local partial reduction. Quantize and dequantize are legal here only when the scale and cast placement satisfy the algebra contract and the format record; otherwise they are a separate conversion kernel and must be charged as one (see [gpu-operator-algebra](../gpu-operator-algebra/SKILL.md), [gpu-numeric-format](../gpu-numeric-format/SKILL.md)).
 
 Check: added registers, instructions, shared memory, store coalescing, vectorized store validity, alignment, boundary masks, numerical tolerance, output layout suitability for next consumer.
 
@@ -172,6 +174,8 @@ This prevents “fusion” from becoming a generic recommendation.
 ## Layout strategy
 
 Treat layout as an end-to-end contract, not a local detail.
+
+A reshape, permute, flatten, or view is a stride rewrite: its legality and aliasing obligations belong to the index-space contract in [gpu-operator-algebra](../gpu-operator-algebra/SKILL.md). This skill owns the traffic and locality consequences.
 
 Check:
 
@@ -252,9 +256,9 @@ Before adding shared/local memory, answer:
 
 The preferred fusion points are operations that already touch the data.
 
-**Producer epilogue candidates:** bias, scale, activation, clamp, residual, mask, cast, quantize/dequantize, packing, store swizzle, compact side statistics.
+**Producer epilogue candidates:** bias, scale, activation, clamp, residual, mask, cast, quantize/dequantize, packing, store swizzle, compact side statistics. Quantize and dequantize enter this list only under the scale and cast legality above; otherwise they are a separate conversion kernel.
 
-**Consumer prologue candidates:** dequantization, unpacking, type conversion, load swizzle, scale, broadcast parameters, masks, coherent gather, cheap recomputation.
+**Consumer prologue candidates:** dequantization, unpacking, type conversion, load swizzle, scale, broadcast parameters, masks, coherent gather, cheap recomputation. Dequantization here inherits the same legality condition and the charged conversion cost.
 
 Keep the operation close to the data lifetime. Avoid creating a new full-size intermediate merely to preserve an API boundary.
 
