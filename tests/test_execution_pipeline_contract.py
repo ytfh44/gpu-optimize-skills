@@ -26,11 +26,12 @@ class ExecutionPipelineContractTests(unittest.TestCase):
         section = text.split("## Resource ledger", 1)[1].split("## Roles and decoupling", 1)[0]
         for snippet in [
             "duty(u)",
-            "depth >= ceil",
-            "latency",
-            "throughput",
-            "shared_memory_budget",
+            "stage_time = stage_work / sustained_rate",
+            "stage_time = stage_bytes / sustained_bandwidth",
+            "depth >= ceil(copy_latency / stage_time)",
+            "depth * stage_bytes <= shared_memory_budget",
             "fill + drain",
+            "share a unit",
         ]:
             with self.subTest(snippet=snippet):
                 self.assertIn(snippet, section)

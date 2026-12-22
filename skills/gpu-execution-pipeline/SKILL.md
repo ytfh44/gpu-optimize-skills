@@ -70,12 +70,16 @@ Required quantities:
 Feasibility constraints:
 
 ```text
-depth >= ceil(latency * throughput / stage_bytes)      # latency hiding
-depth * stage_bytes <= shared_memory_budget              # capacity
-register_footprint <= register_budget                    # per workgroup
-duty(u) <= 1 for every unit u                            # steady state
-fill + drain << steady_state_time                       # amortization
+stage_time = stage_work / sustained_rate        # same unit for work and rate
+stage_time = stage_bytes / sustained_bandwidth  # copy stage, bytes and bytes/s
+depth >= ceil(copy_latency / stage_time)        # latency hiding, unit-consistent
+depth * stage_bytes <= shared_memory_budget     # capacity
+register_footprint <= register_budget           # per workgroup
+duty(u) <= 1 for every unit u                   # steady state
+fill + drain << steady_state_time               # amortization
 ```
+
+The depth inequality is meaningful only when the latency and the stage time share a unit. For a copy stage, use bytes and a sustained byte bandwidth; for a compute stage, use its per-stage service time. Do not divide a latency by a byte count, and do not mix operations with bytes.
 
 Charge every buffer to the budget that actually limits it. A deeper pipeline that spills registers or shrinks the resident workgroup count has moved the stall, not removed it.
 

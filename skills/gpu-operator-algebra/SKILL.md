@@ -39,7 +39,7 @@ Record the operator as a graph before proposing any rewrite. Each edge carries o
 
 | Edge property | What it means | What it allows |
 |:---|:---|:---|
-| linear | commutes with weighted sums and contractions in exact arithmetic when it multiplies the operand directly, or when the matching adjoint or pairing is carried with it | reassociation of contractions, movement of fixed scaling factors, folding into a producer or consumer |
+| linear | commutes with weighted sums and contractions in exact arithmetic when it multiplies the operand directly, or when its matching adjoint or pairing is carried; norm preservation is not a commutation argument, and nonlinear reductions such as max or argmax are not linear | reassociation of contractions, movement of fixed scaling factors, folding into a producer or consumer |
 | associative | grouping does not change the result in exact arithmetic | tiling, chunking, tree reduction, split factors |
 | monoid state | an associative combine operator with an identity; regrouping chunks is legal, while permuting them additionally requires commutativity | chunked scan, streaming reduction, online normalization state, cross-iteration pipelining |
 
@@ -65,7 +65,7 @@ A breaking boundary separates a region that is linear or associative from one th
 2. Inside a weighted sum or a running accumulator. A position-dependent transform cannot be pulled out of `sum_n w_n R_n v_n`. The available choices are: pay the per-element transform inside the mixing loop; change the operator so the transform becomes global (different semantics); or split the space into a transform-invariant part and a small participating part.
 3. Across a compression or low-rank projection. A transform commutes with a projection only when the projection is block-structured along that transform's invariant subspaces. When it does not commute, decoupling is a design action: carry a small transformed component separately and keep the compressed component untransformed.
 
-Also classify the transform by scope. A global transform that is linear or norm-preserving commutes with reductions and with chunk reordering; global scope alone is not a license. A nonlinear global transform — a global normalization, a clamp, a data-dependent rescale — changes the result when it crosses a reduction. A per-position or per-index transform cannot cross a weighted sum at all. Global transforms are cheap to move only when their commutation is shown. Per-index transforms are only absorbable when they stay outside the accumulation; inside it they are added work, not a reparameterization.
+Also classify the transform by scope. Global scope is not a license to cross a reduction. A transform crosses only the reduction it provably commutes with: a linear transform crosses the linear reductions (sum, weighted sum, mean) when it carries its pairing or adjoint; norm preservation says nothing about crossing a sum, since a norm-preserving map such as an absolute value still changes it; max, argmax, top-k, and other nonlinear reductions need an identity for that specific pair. A per-position or per-index transform cannot cross a weighted sum at all. Global transforms are cheap to move only when their commutation is shown. Per-index transforms are only absorbable when they stay outside the accumulation; inside it they are added work, not a reparameterization.
 
 Typical boundaries to check, by kind (the list is not exhaustive):
 
@@ -114,7 +114,7 @@ Masking before versus after a nonlinearity changes NaN propagation, signed zero,
 
 ### Scale in or out of a reduction
 
-Moving a fixed scale inside a reduction is legal only when the reduction is linear, the scale is data-independent, and the dtype does not underflow or overflow earlier. A data-dependent scale (a per-row maximum, a norm, a quantizer scale) is not a fixed scale: it must stay outside or be proven equivalent with the same rounding.
+Moving a fixed scale inside a reduction is legal only when the reduction is linear, the scale is data-independent, the scale is constant along the reduced axis, and the dtype does not underflow or overflow earlier. A scale that varies along the reduced axis is a weighted reduction, not a scale, and it must stay outside. A data-dependent scale (a per-row maximum, a norm, a quantizer scale) is not a fixed scale either: it must stay outside or be proven equivalent with the same rounding.
 
 ## Class derivation
 
@@ -122,8 +122,8 @@ Deriving the class is this skill's job. Recording the class, defining guards, an
 
 | Move relative to the diagram | Class |
 |:---|:---|
-| stays inside one linear region, same rounding points, same dtype | C1 |
-| reassociates inside an associative or commutative region, same operator | C2 |
+| stays inside one linear region without changing evaluation order, rounding points, or dtype; expected bitwise identity | C1 |
+| reassociates inside an associative region, or permutes inside a commutative one, without changing the operator; expected differences bounded by the accepted tolerance | C2 |
 | crosses a non-commuting boundary through an explicit, documented approximation, including a narrowed format or element width that changes the representable range but not the intended operator | C3 |
 | changes the operator, its boundary semantics, or the accepted result-level semantics | C4 |
 
@@ -184,7 +184,7 @@ Collective algorithms, placement, topology, and communication overlap stay with 
 Before re-expressing an operator through a factorized or low-rank form, record:
 
 - Is the rank exact (structural zeros, a known factorization) or approximate (truncation, data-dependent)?
-- If the rank is data-dependent, the rank computation is a runtime cost and its error is a C3 entry. It cannot be assumed free or stable.
+- If the rank is data-dependent, the rank computation is a runtime cost. It is a C3 entry only when the rank choice or the factorization approximates the operator; an exact adaptive factorization is a runtime-cost decision, not a numerical approximation. It cannot be assumed free or stable either way.
 - Do the factors stay on chip, or does each call materialize them? A factor materialized per call can be worse than the dense product.
 - How many consumers read the factors? One consumer may absorb the factor into its prologue; several consumers may re-inflate it or duplicate the recomputation.
 - Does conditioning amplify the error? Record the condition number of the product, not only of each factor.
