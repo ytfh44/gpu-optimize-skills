@@ -16,6 +16,9 @@ description: Load this skill and follow it when establishing a GPU performance b
 - [gpu-persistent-state](../gpu-persistent-state/SKILL.md) — load when cross-call growth, mutation, ownership, reconstruction, or cleanup matters
 - [gpu-memory-scheduling](../gpu-memory-scheduling/SKILL.md) — load when exposed memory stalls or joint compute/memory ordering matters
 - [gpu-kernel-execution](../gpu-kernel-execution/SKILL.md) — load when a specific hot kernel needs execution-level tuning
+- [gpu-operator-algebra](../gpu-operator-algebra/SKILL.md) — load when evidence points to an illegal rewrite, a rank or axis contract, or a non-commuting boundary
+- [gpu-execution-pipeline](../gpu-execution-pipeline/SKILL.md) — load when a critical unit is underfilled or stage depth and buffers matter
+- [gpu-numeric-format](../gpu-numeric-format/SKILL.md) — load when a narrow format, element width, or accumulator decision is implicated
 - [gpu-compiler-runtime](../gpu-compiler-runtime/SKILL.md) — load when timeline gaps, compiler behavior, or runtime overhead dominate
 - [gpu-optimization-validation](../gpu-optimization-validation/SKILL.md) — load before accepting or reporting the optimization
 
@@ -114,6 +117,9 @@ Use these categories:
 - Residency miss or migration overhead.
 - State lookup, invalidation, or retention interference.
 - Critical-path memory stall, staging pressure, starvation, or resource-wait cycle.
+- Critical-unit saturation: a matrix, vector, special-function, issue, or shared-memory bandwidth unit is busy while the other units idle.
+- Pipeline fill, drain, or buffer-limited stall.
+- Narrow-format unpack, dequantization, or conversion overhead.
 
 Do not optimize for occupancy, arithmetic intensity, fusion, or vectorization blindly. Optimize the observed bottleneck. Re-classify the bottleneck after every optimization round — yesterday's bottleneck is rarely today's.
 
@@ -136,7 +142,7 @@ On NVIDIA, Nsight Systems is typically the timeline tool and Nsight Compute the 
 
 ## Roofline and byte accounting
 
-Use roofline reasoning as a model, not as a decorative chart. Estimate arithmetic intensity as useful operations divided by bytes transferred at the relevant memory level. Compare the measured kernel against the memory and compute ceilings of the target device and precision mode.
+Use roofline reasoning as a model, not as a decorative chart. Estimate arithmetic intensity as useful operations divided by bytes transferred at the relevant memory level. Arithmetic intensity depends on element width: a format change moves it, so recompute the ratio rather than reusing the reference one (see [gpu-numeric-format](../gpu-numeric-format/SKILL.md)). Compare the measured kernel against the memory and compute ceilings of the target device and precision mode.
 
 For a memory-bound hypothesis:
 
@@ -427,6 +433,6 @@ Return a concise bottleneck statement with:
 - one ranked next probe or one small round of independent variants, each tied to a hypothesis;
 - the measurement that would falsify the hypothesis.
 
-When a resource or runtime-state trigger applies, also name the primary decision layer: lifetime, backing, residency, logical reuse, state semantics, or scheduling. Do not collapse them into a generic “memory issue.”
+When a resource or runtime-state trigger applies, also name the primary decision layer: lifetime, backing, residency, logical reuse, state semantics, or scheduling. Do not collapse them into a generic “memory issue.” When the evidence is structural, name that layer instead: algebraic legality, steady-state pipeline, or numeric format.
 
 Then jump to the specialist skill that matches the evidence. Do not jump directly to low-level tuning merely because a GPU kernel exists.

@@ -8,6 +8,7 @@ description: Load this skill and follow it when optimizing GPU reductions, scans
 ## Skill navigation
 - Parent/orchestrator: [gpu-code-optimizer](../gpu-code-optimizer/SKILL.md)
 - [gpu-numerical-safety](../gpu-numerical-safety/SKILL.md) — load for reduction order, floating-point error, masks, and boundary semantics
+- [gpu-operator-algebra](../gpu-operator-algebra/SKILL.md) — load for the associativity, commutativity, and monoid state that decide whether chunks may be reordered
 - [gpu-memory-fusion-layout](../gpu-memory-fusion-layout/SKILL.md) — load to remove full-size intermediates or fuse compact partials
 - [gpu-persistent-state](../gpu-persistent-state/SKILL.md) — load when state survives independent invocations and needs ownership, mutation, snapshots, reconstruction, or cleanup semantics
 - [gpu-kernel-execution](../gpu-kernel-execution/SKILL.md) — load for subgroup/workgroup reductions, synchronization, and resource tuning
@@ -18,7 +19,7 @@ Load linked skills only when their trigger applies. Do not duplicate their full 
 
 ## Core principle
 
-Reductions, scans, prefix operations, and recurrences are not ordinary elementwise kernels. Their performance is governed by state size, associativity, dependency depth, cross-tile combination, synchronization, and numerical order. Optimize the algorithmic decomposition before tuning block sizes.
+Reductions, scans, prefix operations, and recurrences are not ordinary elementwise kernels. Their performance is governed by state size, associativity, dependency depth, cross-tile combination, synchronization, and numerical order. Optimize the algorithmic decomposition before tuning block sizes. The algebra that licenses chunking — associativity, commutativity, and monoid state — is defined in [gpu-operator-algebra](../gpu-operator-algebra/SKILL.md); this skill owns the reduction, scan, boundary, and numerical-order consequences.
 
 ## Scan, prefix, and recurrence specialization
 

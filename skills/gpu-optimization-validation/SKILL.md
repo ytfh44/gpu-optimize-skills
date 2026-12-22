@@ -16,6 +16,9 @@ description: Load this skill and follow it when turning GPU optimizations into r
 - [gpu-state-reuse-eviction](../gpu-state-reuse-eviction/SKILL.md) — load when accepting state reuse, sharing, admission, retention, invalidation, or logical eviction
 - [gpu-persistent-state](../gpu-persistent-state/SKILL.md) — load when accepting a cross-call state contract
 - [gpu-memory-scheduling](../gpu-memory-scheduling/SKILL.md) — load when accepting a joint compute/memory schedule
+- [gpu-operator-algebra](../gpu-operator-algebra/SKILL.md) — load when accepting a rewrite whose class comes from a commuting diagram
+- [gpu-execution-pipeline](../gpu-execution-pipeline/SKILL.md) — load when accepting a stage depth, buffer budget, or occupancy-for-depth choice
+- [gpu-numeric-format](../gpu-numeric-format/SKILL.md) — load when accepting a format, width, granularity, basis, or accumulator change
 - [gpu-code-optimizer](../gpu-code-optimizer/SKILL.md) — return to orchestration when validation reveals a new bottleneck
 
 Load linked skills only when their trigger applies. Do not duplicate their full workflow here.
@@ -92,6 +95,9 @@ Benchmark at least:
 - cold and warm states where compilation/autotuning/caching matters;
 - training and inference modes if both are supported;
 - multiple target devices if portability is claimed.
+- the numeric format and accumulator per path;
+- tensor rank, axis roles, view and stride choices, and the shard axis when more than one device is used;
+- stage count, pipeline depth, and the occupancy choice for pipelined paths.
 
 Do not optimize only a hand-picked benchmark shape and generalize the claim to all inputs.
 
@@ -112,7 +118,7 @@ For very short kernels, measurement overhead can dominate. Prefer batched repeti
 
 ## Correctness protocol
 
-Start from a known-good reference. For exact semantic paths, compare all relevant outputs and boundary conditions. For C2+ changes, use the error-reporting contract in [gpu-numerical-safety](../gpu-numerical-safety/SKILL.md).
+Start from a known-good reference. For exact semantic paths, compare all relevant outputs and boundary conditions. For C2+ changes, use the error-reporting contract in [gpu-numerical-safety](../gpu-numerical-safety/SKILL.md). A format or width change is compared over its calibration domain, including outlier and extreme inputs, not only over the nominal distribution.
 
 Do not weaken existing tests merely to make the optimization pass. A tolerance change requires a documented numerical rationale and approval consistent with the semantic class.
 
@@ -155,7 +161,7 @@ Decision:
 - Remaining risk: <open numerical / performance concerns>
 ```
 
-For resource or runtime-state changes, append only the applicable specialist record. Do not force lifetime, backing, residency, reuse, persistent-state, and scheduling fields onto an ordinary kernel optimization.
+For resource, runtime-state, or structural changes, append only the applicable specialist record: lifetime, backing, residency, reuse, persistent-state, scheduling, algebraic profile, steady-state plan, or numeric-format plan. Do not force lifetime, backing, residency, reuse, persistent-state, and scheduling fields onto an ordinary kernel optimization.
 
 ---
 
@@ -258,6 +264,9 @@ Re-evaluate when:
 - The fast path silently produces incorrect results on edge cases (all-zero, all-one, empty, singleton, padded).
 - A matmul/conv is claimed to use Tensor Cores without profiler or IR evidence.
 - Shared memory is used without evidence of improved reuse, coalescing, or scheduling.
+- A format or width change accepted without calibration-domain evidence.
+- A pipeline argued from an occupancy percentage rather than from unit duty, depth, and fill or drain.
+- A rewrite class asserted without a commuting diagram that shows the boundary it crosses.
 
 ---
 

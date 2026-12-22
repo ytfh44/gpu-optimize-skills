@@ -12,6 +12,7 @@ description: Load this skill and follow it when jointly scheduling GPU compute, 
 - Lifetime planning: [gpu-resource-lifetime-allocation](../gpu-resource-lifetime-allocation/SKILL.md)
 - Placement: [gpu-memory-tiering-migration](../gpu-memory-tiering-migration/SKILL.md)
 - Runtime mechanisms: [gpu-compiler-runtime](../gpu-compiler-runtime/SKILL.md)
+- Steady-state pipelines: [gpu-execution-pipeline](../gpu-execution-pipeline/SKILL.md)
 - Validation: [gpu-optimization-validation](../gpu-optimization-validation/SKILL.md)
 
 Load linked skills only when their trigger applies. Do not duplicate their full workflow here.
@@ -23,6 +24,8 @@ Represent compute and memory actions in one dependency graph, then choose when l
 Do not assume that asynchronous submission creates useful overlap. Verify readiness, independent execution resources, contention, staging lifetime, and critical-path effect.
 
 This skill owns logical timing policy. `gpu-compiler-runtime` owns concrete capture, stream, queue, event, allocation, mapping, and framework mechanisms.
+
+This skill times one-shot dependency graphs. A repeating, stage-structured schedule — stage depth, buffers, producer and consumer roles, steady-state unit duty, fill and drain — belongs to [gpu-execution-pipeline](../gpu-execution-pipeline/SKILL.md). The slack quantities below are one-shot quantities; do not use them as a steady-state throughput model.
 
 ## Dependency graph and audit
 

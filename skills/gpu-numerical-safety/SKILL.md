@@ -10,6 +10,8 @@ description: Load this skill and follow it when optimizing GPU code that may cha
 - [gpu-performance-evidence](../gpu-performance-evidence/SKILL.md) — load to measure the performance benefit independently of correctness
 - [gpu-reductions-scans](../gpu-reductions-scans/SKILL.md) — load for reduction trees, scans, prefix operations, and recurrence boundaries
 - [gpu-training-autodiff](../gpu-training-autodiff/SKILL.md) — load when gradients, saved tensors, or mixed precision are involved
+- [gpu-operator-algebra](../gpu-operator-algebra/SKILL.md) — load when deciding which side of a non-commuting boundary a rewrite may cross
+- [gpu-numeric-format](../gpu-numeric-format/SKILL.md) — load when a format, scale granularity, basis transform, or accumulator changes
 - [gpu-optimization-validation](../gpu-optimization-validation/SKILL.md) — load for acceptance gates and failure-case reporting
 
 Load linked skills only when their trigger applies. Do not duplicate their full workflow here.
@@ -77,8 +79,10 @@ A numerical or semantic change may replace the default path **only when it satis
 
 - **C1** (bitwise-identical strict semantic equivalent): may be the default path.
 - **C2** (numerically-equivalent reassociation — reduction tree, FMA contraction, mathematically-equivalent reordering): may become the default path when the project's correctness contract is already tolerance-based, the change stays within that tolerance, requires no test relaxation, preserves any deterministic-mode contract, and shows no systematic drift or boundary-case regression on real and pathological inputs. Under such a contract, C2 does **not** automatically require opt-in.
-- **C3** (explicit approximation — precision reduction, truncation, fast transcendental, clipping, quantization, approximate reciprocal): default should be gated / opt-in unless the upstream API already defines this approximate contract.
+- **C3** (explicit approximation — precision reduction, truncation, fast transcendental, clipping, approximate reciprocal): default should be gated / opt-in unless the upstream API already defines this approximate contract.
 - **C4** (result-level program semantics changed): always requires explicit approval.
+
+A change of format class, scale granularity, basis transform, or accumulator is a structural decision owned by [gpu-numeric-format](../gpu-numeric-format/SKILL.md). It still takes a class and a guard from this skill. Calling it an approximation does not make it safe, and a smaller bit width does not make it a default path.
 
 A change that does **not** satisfy the existing contract must be:
 
@@ -164,6 +168,8 @@ Do **not** report only max abs diff. Small denominators inflate relative error; 
 
 Relative error is undefined when |ref| is 0 or below a stated guard threshold. Compute the relative-error rows (Max/Mean/P95/P99 relative error, Normalised error) only over the guarded denominator domain. For the excluded near-zero domain, report the excluded count and absolute or scale-relative metrics, and state the denominator policy. Never infer 'safe' from a single max abs diff; an empirical envelope is not a formal bound.
 
+For a format, width, or basis change, add the format rows defined by [gpu-numeric-format](../gpu-numeric-format/SKILL.md): per-output-direction or per-channel error, tail statistics, extreme and outlier inputs inside the calibration domain, and the excluded domain. A single maximum relative error over a nominal distribution is not a format error report.
+
 ### Tolerance rule
 
 Relaxing a correctness tolerance is a **semantic decision**, not a debugging shortcut. Before relaxing any tolerance, answer:
@@ -192,7 +198,7 @@ When an optimization introduces division, cumprod, exp, log, reciprocal, rsqrt, 
 - Does the optimization change mask-before vs mask-after ordering (∞·0 = NaN risk)?
 - Does the optimization push a scale factor into or out of a reduction?
 
-Math equivalence does not guarantee floating-point safety. Every division, cumprod, and exp chain needs explicit guardrails.
+Math equivalence does not guarantee floating-point safety. Every division, cumprod, and exp chain needs explicit guardrails. Each item above is an instance of one rule: legality depends on which side of a non-commuting boundary the operation sits. The general derivation is in [gpu-operator-algebra](../gpu-operator-algebra/SKILL.md).
 
 ---
 
@@ -207,7 +213,7 @@ Many fast paths make implicit assumptions about input values. Document them:
 - Does the fast path depend on a specific random distribution?
 - Does it depend on early-training vs late-training statistics?
 - Does it depend on parameter initialization range?
-- Does it depend on quantization scale range?
+- Does it depend on a calibration domain, an outlier structure, or a per-block scale selection? (see [gpu-numeric-format](../gpu-numeric-format/SKILL.md))
 
 If a fast path depends on a value-range assumption, it needs a runtime assert, debug assert, documentation, or fallback.
 
