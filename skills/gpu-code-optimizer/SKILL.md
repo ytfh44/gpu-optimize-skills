@@ -94,7 +94,7 @@ Answer unknown questions with a measurement or a specialist handoff. Do not fill
 
 ## Structural preflight
 
-Run these three questions when shape or axis semantics, iteration or stage structure, or numeric format and element width is material. Do not activate all three when the answers are trivial.
+Run these three questions when a rewrite moves a non-commuting operator, reassociates or refolds an operator, changes axis or view semantics, changes iteration or stage structure, or changes numeric format and element width. Do not activate all three when the answers are trivial.
 
 1. **Algebra**: Which operations commute across the edges in question, which state is an associative or monoid state, and where are the non-commuting boundaries? Which axis roles, output rank and keepdim, view and stride identities, and shard axis does the change touch?
 2. **Steady state**: Is this a one-shot graph or a repeating, stage-structured schedule? Which unit is critical, what depth fits the shared-memory and register budget, and what are the fill and drain costs?
@@ -342,7 +342,7 @@ Use this ranking unless measurements show otherwise:
 
 ## Completion gate
 
-Before presenting a production optimization, route through [gpu-optimization-validation](../gpu-optimization-validation/SKILL.md). For C2+ numerical changes, also route through [gpu-numerical-safety](../gpu-numerical-safety/SKILL.md). For training, route through [gpu-training-autodiff](../gpu-training-autodiff/SKILL.md). For resource or runtime-state policies, include only the applicable lifetime, backing, residency, reuse, state-contract, and scheduling acceptance fields. For structural changes, route through `gpu-operator-algebra`, `gpu-execution-pipeline`, or `gpu-numeric-format` as triggered, and include their records in the decision record.
+Before presenting a production optimization, route through [gpu-optimization-validation](../gpu-optimization-validation/SKILL.md). For C2+ numerical changes, also route through [gpu-numerical-safety](../gpu-numerical-safety/SKILL.md); for any structural rewrite, record the derived class and guard there even when the class is C1. For training, route through [gpu-training-autodiff](../gpu-training-autodiff/SKILL.md). For resource or runtime-state policies, include only the applicable lifetime, backing, residency, reuse, state-contract, and scheduling acceptance fields. For structural changes, route through `gpu-operator-algebra`, `gpu-execution-pipeline`, or `gpu-numeric-format` as triggered, and include their records in the decision record.
 
 ## Final check
 

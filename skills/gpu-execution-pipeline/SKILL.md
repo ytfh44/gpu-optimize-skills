@@ -119,7 +119,7 @@ Record the choice and its alternative: how many resident workgroups, how many st
 
 The steady state excludes the prologue that fills the pipeline and the epilogue that drains it. Both are real costs:
 
-- iteration count: `fill + drain` is roughly `2 * depth` stages; a loop shorter than that never reaches steady state;
+- iteration count: `fill + drain` is roughly `2 * depth` stages; a loop shorter than that may have few or no steady-state iterations, so charge the fill and drain instead of assuming a steady state exists;
 - tail tiles and masked boundaries: a short final iteration drains early and idles the critical unit;
 - small kernels: if the kernel itself is shorter than the pipeline depth, there is no steady state at all.
 

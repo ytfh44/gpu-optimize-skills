@@ -100,7 +100,7 @@ Start from the product-level bound rather than from a per-element tolerance:
 
 ```text
 delta(A B) = delta(A) B + A delta(B) + delta(A) delta(B)
-||delta(A B)|| <= ||delta(A)|| ||B|| + ||A|| ||delta(B)|| + higher order
+||delta(A B)|| <= ||delta(A)|| ||B|| + ||A|| ||delta(B)|| + ||delta(A)|| ||delta(B)||
 ```
 
 The relevant quantity is not the largest absolute error of any element; it is the error in the directions the downstream computation actually uses. A low-rank operand whose tails are small can absorb larger elementwise error than one whose output depends on every direction.

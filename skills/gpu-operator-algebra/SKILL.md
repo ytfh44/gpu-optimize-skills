@@ -39,7 +39,7 @@ Record the operator as a graph before proposing any rewrite. Each edge carries o
 
 | Edge property | What it means | What it allows |
 |:---|:---|:---|
-| linear | commutes with weighted sums and contractions in exact arithmetic when it multiplies the operand directly, or when its matching adjoint or pairing is carried; norm preservation is not a commutation argument, and nonlinear reductions such as max or argmax are not linear | reassociation of contractions, movement of fixed scaling factors, folding into a producer or consumer |
+| linear | crosses a linear reduction when it applies to each summand (`T(sum w_i x_i) = sum w_i T(x_i)`); crossing a contraction requires its matching adjoint or pairing; norm preservation is not a commutation argument, and nonlinear reductions such as max or argmax are not linear | reassociation of contractions, movement of fixed scaling factors, folding into a producer or consumer |
 | associative | grouping does not change the result in exact arithmetic | tiling, chunking, tree reduction, split factors |
 | monoid state | an associative combine operator with an identity; regrouping chunks is legal, while permuting them additionally requires commutativity | chunked scan, streaming reduction, online normalization state, cross-iteration pipelining |
 | non-commuting | a boundary where moving an operation across it changes the result; it describes a boundary-and-operation pair, not an edge by itself | nothing without declaring a new semantic class and its accuracy contract |
@@ -123,7 +123,7 @@ Deriving the class is this skill's job. Recording the class, defining guards, an
 | Move relative to the diagram | Class |
 |:---|:---|
 | stays inside one linear region without changing evaluation order, rounding points, or dtype; expected bitwise identity | C1 |
-| reassociates inside an associative region, or permutes inside a commutative one, without changing the operator; expected differences bounded by the accepted tolerance | C2 |
+| reassociates inside an associative region, or permutes only inside a region that is both associative and commutative (swapping the two operands of one combine node needs commutativity alone), without changing the operator; expected differences bounded by the accepted tolerance | C2 |
 | crosses a non-commuting boundary through an explicit, documented approximation, or applies a bounded, documented approximation inside one region — including a narrowed format or element width that changes the representable range but not the intended operator | C3 |
 | changes the operator, its boundary semantics, or the accepted result-level semantics | C4 |
 | changes only allocation, placement, or runtime state, without computing a different value | N/A |

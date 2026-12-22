@@ -40,7 +40,7 @@ C1 and N/A have disjoint domains: C1 applies only to a value-producing computati
 
 Rules:
 
-- **C3 and C4 optimizations must be opt-in fast paths**, not silent replacements of the original code. The original correct path must remain available as a fallback.
+- **C3 and C4 optimizations must be opt-in fast paths**, not silent replacements of the original code, unless the upstream API already defines the approximate contract (the C3 exception above). The original correct path must remain available as a fallback.
 - **C2 optimizations may become the default** only when their error stays within the existing accepted tolerance, does not require relaxing tests, and shows no systematic drift or boundary-case regression. If a C2 change requires tolerance relaxation, it must be gated like a fast path and paired with the reference fallback.
 - Any C2 or higher optimization **must** document the numerical difference explicitly: max abs error, max relative error, and which inputs produce the worst case.
 - Do not label a change C1 just because the math works out on paper. Floating-point arithmetic is not real arithmetic. Reduction trees, scan ordering, product chains, mask-before vs mask-after, and accumulate-then-broadcast vs broadcast-then-accumulate all change floating-point semantics.
@@ -248,7 +248,7 @@ Before enabling a lower-precision path, record:
 - whether the reference uses a higher-precision accumulator;
 - expected error growth with reduction length or depth.
 
-Do not classify a precision change as C1. It is usually C2 or C3 depending on whether the mathematical operation remains exact but the evaluation order/precision changes, or whether an explicit approximation is introduced.
+Do not classify a precision change as C1. A format or element-width change that keeps the intended operator is C3 under the rule in [gpu-operator-algebra](../gpu-operator-algebra/SKILL.md) and [gpu-numeric-format](../gpu-numeric-format/SKILL.md): the value domain narrows even when the operation stays the same. Other precision changes are usually C2 or C3 depending on whether the evaluation order changes or an explicit approximation is introduced.
 
 ## Determinism, atomics, and parallel reductions
 
