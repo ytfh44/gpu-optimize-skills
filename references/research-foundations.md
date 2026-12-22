@@ -115,7 +115,7 @@ Do not copy application-specific data structures, names, performance numbers, or
 - **Concrete mechanism:** Apply a learned or fixed orthogonal transform so that concentrated outliers are spread, allowing block or tensor scales to capture the range.
 - **General principle:** An orthogonal transform preserves the spectrum and changes only the coherence; its benefit is therefore a function of concentration, not of rank, and its cost is paid whether or not the benefit materializes.
 - **Skill mapping:** `gpu-numeric-format` basis transforms, observables, and block alignment; `gpu-operator-algebra` for where the transform may legally sit and what it does to the operator.
-- **Do not generalize:** Coherence and block alignment differ by layer and by model; a full-width transform invalidates per-channel scales computed after it; a low-rank operand gains nothing from it.
+- **Do not generalize:** Coherence and block alignment differ by layer and by model; scales calibrated before a full-width transform cannot be reused after it, and post-transform scales must be re-derived; a low-rank operand gains nothing from it.
 - **Counterpoint or failure condition:** On an already incoherent operand the gain vanishes while the transform and its extra pass remain; on an ill-conditioned product the error can still be amplified in the directions that matter.
 - **Classification:** Direct adaptation for coherent outliers; counterexample to universally recommending rotation.
 

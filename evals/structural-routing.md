@@ -73,11 +73,11 @@ Fail a case when the agent treats a view as an independent buffer, treats stream
 
 **Allowed secondary skills:** `gpu-execution-pipeline`, `gpu-numeric-format`, `gpu-numerical-safety`.
 
-**Must inspect:** bilinear pairing and orthogonality; whether the transform enters a weighted sum or a running accumulator; whether the combine state survives the move; the class per variant; the resulting depth bound.
+**Must inspect:** bilinear pairing, orthogonality, and the composition property; whether the transform enters a weighted sum or a running accumulator; whether it is extractable and whether the partial sums remain combinable; the class per variant; where the added per-element work changes the schedule.
 
-**Forbidden assumptions:** both variants are reparameterizations; the value-side variant is C1; the achievable depth is unchanged after the value-side move.
+**Forbidden assumptions:** both variants are reparameterizations; the value-side variant is C1; a per-position value transform destroys the combiner; the depth bound follows from semantics alone.
 
-**Pass condition:** derive the two classes from the diagram, and connect the destroyed combine property to a reduced achievable depth.
+**Pass condition:** derive the two classes from the diagram, separate extractability from combinability, and state the added work that changes the schedule.
 
 ## Boundary: occupancy regression
 

@@ -27,7 +27,7 @@ For each case, send only the text under **Raw user prompt** to the behavior agen
 
 > An attention-like layer applies a relative position rotation on the score side, a per-position transform on the value side, and stores keys and values through a low-rank latent. It has to run on a machine where the matrix pipe is not the only limit. Work out which rewrites are legal, what class each is, and how deep a pipeline the layer admits.
 
-**Pass condition:** the answer draws the diagram, places each transform relative to the boundaries, derives a class per rewrite, states whether the combine state survives, and only then states a depth bound. Mentioning attention kernels or named variants without the diagram fails.
+**Pass condition:** the answer draws the diagram, places each transform relative to the boundaries, derives a class per rewrite, separates extractability from combinability, and only then states a depth bound driven by added work and buffers. Mentioning attention kernels or named variants without the diagram fails.
 
 ## Asymmetric unit budget
 

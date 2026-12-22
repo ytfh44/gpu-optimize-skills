@@ -41,7 +41,9 @@ Record the operator as a graph before proposing any rewrite. Each edge carries o
 |:---|:---|:---|
 | linear | commutes with weighted sums and contractions in exact arithmetic | reassociation of contractions, movement of fixed scaling factors, folding into a producer or consumer |
 | associative | grouping does not change the result in exact arithmetic | tiling, chunking, tree reduction, split factors |
-| monoid state | a combine operator with an identity that survives reordering of chunks | chunked scan, streaming reduction, online normalization state, cross-iteration pipelining |
+| monoid state | an associative combine operator with an identity; regrouping chunks is legal, while permuting them additionally requires commutativity | chunked scan, streaming reduction, online normalization state, cross-iteration pipelining |
+
+Associativity and commutativity are different licenses. A monoid permits regrouping — chunking, tree combination, split factors — but not reordering. Permuting chunks or combining partials out of order additionally requires the operation to commute, and that property needs its own argument. A matrix-valued combine is associative and generally noncommutative.
 | non-commuting | moving an operation across it changes the result | nothing without declaring a new semantic class and its accuracy contract |
 
 For every node, answer:
@@ -59,11 +61,11 @@ The graph is a working artifact. Keep it short enough to review, and keep every 
 
 A breaking boundary separates a region that is linear or associative from one that is not. The placement of the non-commuting operator relative to that boundary is the design degree of freedom. Three placement predicates cover most cases:
 
-1. Inside a bilinear contraction, paired and orthogonal. A per-position orthogonal transform applied to both operands collapses into a relative-position kernel: `(R_m q)^T (R_n k) = q^T R_{n-m} k`. This is a reparameterization when the pairing and orthogonality hold, the accumulator dtype is unchanged, and transformed values stay in the representable range.
+1. Inside a bilinear contraction, paired, orthogonal, and composable. When the per-position transforms form a one-parameter family with `R_m^T R_n = R_{n-m}` (for example powers of a single orthogonal generator), the contraction collapses into a relative kernel: `(R_m q)^T (R_n k) = q^T R_m^T R_n k = q^T R_{n-m} k`. This is a reparameterization when the pairing, orthogonality, the composition property, the accumulator dtype, and the representable range all hold. Pairwise orthogonality alone does not produce a relative kernel: independent rotations per position leave `q^T R_m^T R_n k` with a position pair inside.
 2. Inside a weighted sum or a running accumulator. A position-dependent transform cannot be pulled out of `sum_n w_n R_n v_n`. The available choices are: pay the per-element transform inside the mixing loop; change the operator so the transform becomes global (different semantics); or split the space into a transform-invariant part and a small participating part.
 3. Across a compression or low-rank projection. A transform commutes with a projection only when the projection is block-structured along that transform's invariant subspaces. When it does not commute, decoupling is a design action: carry a small transformed component separately and keep the compressed component untransformed.
 
-Also classify the transform by scope. A global transform commutes with reductions and with chunk reordering. A per-position or per-index transform does not. Global transforms are cheap to move; per-index transforms are only legal when they stay outside the accumulator.
+Also classify the transform by scope. A global transform commutes with reductions and with chunk reordering. A per-position or per-index transform does not. Global transforms are cheap to move. Per-index transforms are only absorbable when they stay outside the accumulation; inside it they are added work, not a reparameterization.
 
 Typical boundaries to check, by kind (the list is not exhaustive):
 
@@ -84,11 +86,13 @@ Typical boundaries to check, by kind (the list is not exhaustive):
 
 For each transform record: the operand side (score side, value side, output side), whether the transform is orthogonal or norm-preserving, whether it is applied per position or globally, and whether it enters a running accumulator.
 
-- Score side, paired orthogonal transform: legal reparameterization; check that norms are preserved so normalization range behavior does not change.
+- Score side, paired orthogonal transform: legal reparameterization only when the composition property `R_m^T R_n = R_{n-m}` holds; check that norms are preserved so normalization range behavior does not change.
 - Value side, per-position transform: not extractable from the weighted sum. Either charge `sequence_length * width` elementwise work, split the width into a transformed part and an invariant part, or change the operator and declare the new class.
 - Output side, global transform: usually extractable, but it may change the normalization that follows.
 
-A per-position transform placed inside the value aggregation also enters the online accumulation state; that generally destroys the combine property, which in turn caps the achievable pipeline depth (see [gpu-execution-pipeline](../gpu-execution-pipeline/SKILL.md)).
+A per-position transform placed inside the value aggregation enters the partial sums but not their combiner: each value is transformed before it is weighted, so the running transformed sum still combines under the same rescaling. Chunking therefore remains legal, while the transform cannot be absorbed into the value projection. Keep the two questions separate: extractability is a property of the sum, combinability is a property of the state.
+
+The value-side move still changes the operator, so declare its class, and it adds per-element work inside the accumulation. That added work and the buffers it needs bound the schedule; a destroyed combiner is not the reason. A state that must apply position-indexed data at combine time is the case that actually breaks the combiner (see [gpu-execution-pipeline](../gpu-execution-pipeline/SKILL.md)).
 
 ### Normalization folding
 

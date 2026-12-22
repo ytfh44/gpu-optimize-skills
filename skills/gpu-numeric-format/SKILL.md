@@ -66,7 +66,7 @@ An orthogonal basis transform preserves the spectrum and changes only how the en
 - It reduces coherence, so a scale shared across many elements captures the range better.
 - It cannot change the rank. A transform that claims to help a low-rank matrix is claiming the wrong property.
 - It benefits most when the operand is coherent: a few large entries or channel-wise outliers. For an already incoherent operand, the benefit approaches zero while the transform cost remains.
-- It mixes channels, so a per-channel scale computed after the transform is no longer meaningful. Use a block or tensor granularity after a full-width transform, or transform only within blocks.
+- It mixes channels, so a per-channel scale calibrated before the transform no longer describes the transformed values and cannot be carried across it. Scales calibrated on the transformed values are valid quantizer parameters, but they must be re-derived after the transform and that extra calibration cost must be charged. A full-width transform also invalidates any scale a consumer computed in the original basis.
 - Its cost includes the butterfly or matrix multiply, the extra pass over the data, the layout change, and the accumulator headroom the transform itself needs.
 
 Record `density` or coherence before and after the transform as a modeled or measured quantity. Do not recommend a transform without a stated reduction in concentration and a stated cost. Learning or calibrating the basis is a different mechanism with its own calibration cost and must not be presented as free.
@@ -130,7 +130,7 @@ Report the comparison in the same scope: end-to-end or isolated, with conversion
 1. Inventory the tensor roles: weights, activations, key-value state, gradients, optimizer state, temporary workspace. Each gets its own budget.
 2. Record the distribution observables per role.
 3. Propose format classes with their prerequisites, range, and expected error shape.
-4. Choose granularity and basis transform, aligned with the concentration axis and block layout.
+4. Choose granularity and basis transform, aligned with the concentration axis and block layout; if a basis transform is applied, re-derive the scales on the transformed values.
 5. Choose the accumulator and the cast points, then check the algebraic legality of scale and cast placement.
 6. Check the error budget against the calibration domain and the directions that matter.
 7. Check the cost: saved bytes versus added unpack, conversion, and register pressure, in the same measurement scope.
@@ -161,7 +161,7 @@ Numeric-format plan:
 |:---|:---|
 | Halving the width therefore halves the time | only when the path was bandwidth-bound and the unpack work hides or stays small |
 | The rotation always helps | it preserves the spectrum and only reduces coherence; on an already incoherent operand it is pure cost |
-| Rotate, then keep per-channel scales | a full-width rotation mixes channels, so those scales no longer describe the transformed values |
+| Rotate, then reuse the pre-transform per-channel scales | a full-width rotation mixes channels; only scales calibrated on the transformed values remain valid |
 | One scalar tolerance covers the change | the error that matters is directional and distribution-dependent |
 | The nominal test set passed | the calibration domain and the extremes are part of the claim |
 | The accumulator is wide enough | verify against the largest representable product and the reduction length, not against typical values |

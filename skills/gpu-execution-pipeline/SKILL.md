@@ -118,7 +118,7 @@ The steady state excludes the prologue that fills the pipeline and the epilogue 
 - tail tiles and masked boundaries: a short final iteration drains early and idles the critical unit;
 - small kernels: if the kernel itself is shorter than the pipeline depth, there is no steady state at all.
 
-Steady-state throughput is `1 / max_u duty(u)`. A pipeline that improves a microbenchmark but lengthens the end-to-end path because fill and drain dominate has not improved the target metric.
+Steady-state throughput is one iteration per initiation interval. The initiation interval is at least the per-iteration service time of the busiest unit under the chosen depth and buffer constraints, so derive it from per-iteration service times, not from duty. Duty is a utilization measure: it says how much of that interval a unit is busy, and `1 / max_u duty(u)` is dimensionless rather than a throughput. A pipeline that improves a microbenchmark but lengthens the end-to-end path because fill and drain dominate has not improved the target metric.
 
 ## Cross-operator and micro-batch pipelines
 
