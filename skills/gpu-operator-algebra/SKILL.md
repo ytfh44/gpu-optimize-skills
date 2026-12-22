@@ -173,7 +173,7 @@ For a multi-device decomposition the contract is:
 
 - which axis is partitioned, which are replicated, and which are reduced;
 - whether each operator is legal along that axis: a normalization along a sharded axis, a reduction whose partials must be combined, a mask that depends on sharded indices, a position encoding along a sharded sequence;
-- the per-rank shape and the shape agreement required by every collective (all participants must agree on offsets, counts, and dtypes);
+- the per-rank shape and the agreement the specific collective requires: some collectives require identical counts and offsets, others permit per-rank counts or offsets that sum to a declared total; record which contract applies and verify the receiver's expectation;
 - determinism: whether cross-rank partial reductions have a fixed order;
 - rank-local state: buffers sized per rank, cached state keyed per rank, and any rank-dependent control flow.
 

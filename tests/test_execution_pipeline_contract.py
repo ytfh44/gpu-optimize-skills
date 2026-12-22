@@ -26,7 +26,8 @@ class ExecutionPipelineContractTests(unittest.TestCase):
         section = text.split("## Resource ledger", 1)[1].split("## Roles and decoupling", 1)[0]
         for snippet in [
             "duty(u)",
-            "iteration_interval = max over all modeled units of service_time",
+            "interval_lower_bound = max over all modeled units of service_time",
+            "iteration_interval >= max(interval_lower_bound, dependency_cycle_bound)",
             "in_flight >= ceil(copy_latency / iteration_interval)",
             "buffers * stage_bytes <= shared_memory_budget",
             "fill + drain",

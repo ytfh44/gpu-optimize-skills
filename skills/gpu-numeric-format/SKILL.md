@@ -11,7 +11,7 @@ description: Load this skill and follow it when selecting or changing a numeric 
 - Evidence: [gpu-performance-evidence](../gpu-performance-evidence/SKILL.md)
 - Class policy, error reporting, and guards: [gpu-numerical-safety](../gpu-numerical-safety/SKILL.md)
 - Traffic and materialization: [gpu-memory-fusion-layout](../gpu-memory-fusion-layout/SKILL.md)
-- Dequantization placement and units: [gpu-execution-pipeline](../gpu-execution-pipeline/SKILL.md)
+- Dequantization placement: [gpu-memory-fusion-layout](../gpu-memory-fusion-layout/SKILL.md) for the fusion pattern, with [gpu-execution-pipeline](../gpu-execution-pipeline/SKILL.md) for the unpack cost
 - Algebraic legality of scale and cast placement: [gpu-operator-algebra](../gpu-operator-algebra/SKILL.md)
 - Training and optimizer-state precision: [gpu-training-autodiff](../gpu-training-autodiff/SKILL.md)
 - Validation: [gpu-optimization-validation](../gpu-optimization-validation/SKILL.md)

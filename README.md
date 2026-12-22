@@ -49,7 +49,7 @@ npx --yes skills@<cli-version> add . --skill '*'
 
 Replace `<cli-version>` with an explicitly reviewed package version. Review the checked-out `SKILL.md` files before wildcard installation; advance the repository commit and CLI version deliberately rather than following a mutable source. Project-scoped installs land in `./<agent>/skills/`; pass `-g` for a global install.
 
-The router links every specialist skill. Install the whole suite with `--skill '*'` when the router will be used: a parent-only install leaves every routed link unresolved.
+Install the whole suite with `--skill '*'` whenever any skill from it will be loaded: every skill links handoff targets, so a parent-only or single-skill install leaves those links unresolved.
 
 ## Maintainer resources
 

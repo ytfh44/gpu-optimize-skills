@@ -70,7 +70,8 @@ Required quantities:
 Feasibility constraints:
 
 ```text
-iteration_interval = max over all modeled units of service_time     # steady-state period
+interval_lower_bound = max over all modeled units of service_time   # resource bound
+iteration_interval >= max(interval_lower_bound, dependency_cycle_bound)  # dependency bound too
 in_flight >= ceil(copy_latency / iteration_interval)               # lookahead to hide latency
 buffers = in_flight + 1                                            # plus the stage under consumption
 buffers * stage_bytes <= shared_memory_budget                      # stage_bytes sums every distinct buffer of a stage
@@ -79,7 +80,7 @@ duty(u) <= 1 for every unit u                                      # feasibility
 fill + drain << steady_state_time                                  # amortization
 ```
 
-The lookahead is sized against the interval at which the consumer actually consumes a stage, not against the copy service time. The interval is the largest per-iteration service time among every unit modeled in the ledger, including vector, special-function, and issue-limited units, not only copy and matrix work. Using the copy service time alone is correct only when the goal is to saturate the copy path. Keep the units consistent: bytes with a sustained byte bandwidth, or items with an item rate. When a stage uses several independent buffers, sum them into `stage_bytes`; a per-buffer byte count multiplied by depth understates the footprint.
+The lookahead is sized against the interval at which the consumer actually consumes a stage, not against the copy service time. The interval is at least the largest per-iteration service time among every unit modeled in the ledger, including vector, special-function, and issue-limited units. It is also at least any dependency cycle that crosses iterations: with dependencies `A_i -> B_i -> A_(i+1)`, two service times are needed per iteration even when each unit serves in one. Derive the achievable interval from the dependence graph and the resource bounds; a single-unit maximum alone understates it and overstates the buffer requirement. Using the copy service time alone is correct only when the goal is to saturate the copy path. Keep the units consistent: bytes with a sustained byte bandwidth, or items with an item rate. When a stage uses several independent buffers, sum them into `stage_bytes`; a per-buffer byte count multiplied by depth understates the footprint.
 
 Charge every buffer to the budget that actually limits it. A deeper pipeline that shrinks the resident workgroup count is not automatically worse: price the lost resident workgroups against the measured duty and wave coverage, and keep it when duty rises while waves remain covered. Spills that add memory traffic are the case that moves the stall rather than removing it.
 
@@ -93,7 +94,7 @@ Correctness obligations that the pipeline does not remove:
 
 - memory ordering and visibility for the staged buffer, including proxy or scope requirements where the architecture defines them;
 - barrier placement: enough to publish stage results, not so much that it serializes the pipeline;
-- a consumer-release handoff per buffer generation: the producer may reuse a stage only after every asynchronous consumer has completed it; a publish barrier alone does not prove the read finished;
+- a consumer-release handoff per buffer generation: the producer may reuse a stage only after every consumer, synchronous or asynchronous, has completed it; a publish barrier alone does not prove the read finished;
 - the number of in-flight stages the hardware actually allows;
 - numerical order: a reordered accumulation is a class change, not a scheduling detail;
 - interaction with collectives and other externally ordered operations; a deeper local pipeline that delays a collective can lose more than it gains.

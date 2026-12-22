@@ -65,22 +65,14 @@ class SkillRegistryTests(unittest.TestCase):
             for target in link.findall(text):
                 if target.startswith(("http://", "https://", "mailto:")) or target.startswith("#"):
                     continue
-                path_part, _, fragment = target.partition("#")
-                if path_part:
-                    resolved = skill_file.parent / path_part
-                    with self.subTest(skill=directory.name, target=target):
-                        self.assertTrue(resolved.exists(), target)
-                else:
-                    resolved = skill_file
-                if fragment:
-                    headings = {
-                        line.lstrip("#").strip().casefold().replace("`", "")
-                        for line in resolved.read_text(encoding="utf-8").splitlines()
-                        if line.startswith("#")
-                    }
-                    slug = fragment.replace("-", " ").casefold()
-                    with self.subTest(skill=directory.name, target=target):
-                        self.assertIn(slug, headings)
+                with self.subTest(skill=directory.name, target=target):
+                    self.assertNotIn("#", target, "skill links target a file, not a section")
+                    resolved = (skill_file.parent / target).resolve()
+                    self.assertTrue(resolved.is_file(), target)
+                    try:
+                        resolved.relative_to(ROOT)
+                    except ValueError:
+                        self.fail(f"{target} escapes the repository")
 
     def test_skill_bodies_stay_within_loading_budget(self) -> None:
         for directory in skill_dirs():
