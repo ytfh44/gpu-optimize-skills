@@ -15,6 +15,11 @@ GRADING_HINTS = [
     "rubric",
     "must produce",
     "score each case",
+    "draw the diagram",
+    "commuting diagram",
+    "duty ledger",
+    "calibration domain",
+    "class derivation",
 ]
 CASE_ARTIFACTS = {
     "Attention variant": ["diagram", "combinability"],

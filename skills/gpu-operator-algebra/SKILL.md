@@ -161,7 +161,7 @@ A rewrite that changes the reduced axis, the keepdim status, or the broadcast sh
 Check four conditions before folding a rank into a contraction:
 
 1. shape algebra: the folded dimensions multiply to the intended extents, with no padding, interleaving, or dropped axis;
-2. stride arithmetic: the folded layout is affine, with one stride per folded axis, not blocked or tiled;
+2. stride arithmetic: the folded layout is affine, with one stride per folded axis, and the merged dimensions are stride-compatible, meaning each inner extent is fully covered by the next outer stride; a layout that is affine per axis but not contiguous under the fold requires a copy;
 3. tile and alignment: the folded extents satisfy the unit's tile, alignment, and tail constraints;
 4. fragment layout: the operand layout matches the expected register fragment, or the conversion cost is charged.
 

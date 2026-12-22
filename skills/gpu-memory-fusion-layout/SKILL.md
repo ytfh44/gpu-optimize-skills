@@ -256,9 +256,9 @@ Before adding shared/local memory, answer:
 
 The preferred fusion points are operations that already touch the data.
 
-**Producer epilogue candidates:** bias, scale, activation, clamp, residual, mask, cast, quantize/dequantize, packing, store swizzle, compact side statistics.
+**Producer epilogue candidates:** bias, scale, activation, clamp, residual, mask, cast, quantize/dequantize, packing, store swizzle, compact side statistics. Quantize and dequantize enter this list only under the scale and cast legality above; otherwise they are a separate conversion kernel.
 
-**Consumer prologue candidates:** dequantization, unpacking, type conversion, load swizzle, scale, broadcast parameters, masks, coherent gather, cheap recomputation.
+**Consumer prologue candidates:** dequantization, unpacking, type conversion, load swizzle, scale, broadcast parameters, masks, coherent gather, cheap recomputation. Dequantization here inherits the same legality condition and the charged conversion cost.
 
 Keep the operation close to the data lifetime. Avoid creating a new full-size intermediate merely to preserve an API boundary.
 

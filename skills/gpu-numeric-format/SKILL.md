@@ -92,7 +92,7 @@ Accumulator rules:
 
 Dequantization placement belongs to the fusion pattern: unpacking in a consumer prologue or folding the scale into an epilogue is legitimate only when the scale placement satisfies the algebra contract and the conversion work does not exceed the saved traffic. Otherwise it is a separate conversion kernel and must be charged as one.
 
-Persistent state — key-value cache entries, saved weights, optimizer state — needs a versioned representation identity. A format or scale change must be recorded in that identity, and entries written under the old scheme must be migrated or invalidated before a reader consumes them (see [gpu-persistent-state](../gpu-persistent-state/SKILL.md)).
+Persistent state — key-value cache entries, saved weights, optimizer state — needs a versioned representation identity. A format or scale change must be recorded in that identity, and entries written under the old scheme must be migrated or invalidated before a reader consumes them. Publication is consistent: while a cache migrates, no reader consumes entries from the partially migrated representation; use a version barrier, a dual-read window, or a fallback (see [gpu-persistent-state](../gpu-persistent-state/SKILL.md)).
 
 ## Error budget
 

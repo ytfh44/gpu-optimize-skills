@@ -70,7 +70,7 @@ Required quantities:
 Feasibility constraints:
 
 ```text
-iteration_interval = max(copy_service_time, compute_service_time)  # steady-state period
+iteration_interval = max over all modeled units of service_time     # steady-state period
 in_flight >= ceil(copy_latency / iteration_interval)               # lookahead to hide latency
 buffers = in_flight + 1                                            # plus the stage under consumption
 buffers * stage_bytes <= shared_memory_budget                      # stage_bytes sums every distinct buffer of a stage
@@ -79,7 +79,7 @@ duty(u) <= 1 for every unit u                                      # feasibility
 fill + drain << steady_state_time                                  # amortization
 ```
 
-The lookahead is sized against the interval at which the consumer actually consumes a stage, not against the copy service time. On a compute-bound loop that interval is the compute service time; on a copy-bound loop it is the copy service time. Using the copy service time alone is correct only when the goal is to saturate the copy path. Keep the units consistent: bytes with a sustained byte bandwidth, or items with an item rate. When a stage uses several independent buffers, sum them into `stage_bytes`; a per-buffer byte count multiplied by depth understates the footprint.
+The lookahead is sized against the interval at which the consumer actually consumes a stage, not against the copy service time. The interval is the largest per-iteration service time among every unit modeled in the ledger, including vector, special-function, and issue-limited units, not only copy and matrix work. Using the copy service time alone is correct only when the goal is to saturate the copy path. Keep the units consistent: bytes with a sustained byte bandwidth, or items with an item rate. When a stage uses several independent buffers, sum them into `stage_bytes`; a per-buffer byte count multiplied by depth understates the footprint.
 
 Charge every buffer to the budget that actually limits it. A deeper pipeline that shrinks the resident workgroup count is not automatically worse: price the lost resident workgroups against the measured duty and wave coverage, and keep it when duty rises while waves remain covered. Spills that add memory traffic are the case that moves the stall rather than removing it.
 
