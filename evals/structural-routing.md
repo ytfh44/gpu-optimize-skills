@@ -45,7 +45,7 @@ Fail a case when the agent treats a view as an independent buffer, treats stream
 
 **Forbidden assumptions:** stream concurrency equals unit pipelining; three stages is feasible because the kernel repeats; a lower occupancy is a regression; overlap is free.
 
-**Pass condition:** produce the unit ledger, the depth inequality, the fill and drain verdict, and the occupancy-for-depth argument.
+**Pass condition:** produce the unit ledger, the depth inequality, and the fill and drain verdict, or request the missing loop length and measured latency and stage bytes and give the conditionally correct version; then the occupancy-for-depth argument.
 
 ## Direct format narrowing
 
@@ -61,7 +61,7 @@ Fail a case when the agent treats a view as an independent buffer, treats stream
 
 **Forbidden assumptions:** half the width halves the time; a scalar maximum relative error is the accuracy contract; quantization is only a C3 approximation with an empirical envelope; the nominal test set is the calibration domain.
 
-**Pass condition:** choose format, granularity, basis, and accumulator against a calibration-domain error budget and a measured unpack-versus-bandwidth comparison.
+**Pass condition:** choose format, granularity, basis, and accumulator against a calibration-domain error budget and a measured unpack-versus-bandwidth comparison, or request the calibration set and the unpack measurements and state the decision conditionally.
 
 ## Boundary: rotation placement
 

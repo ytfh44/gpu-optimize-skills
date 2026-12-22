@@ -38,7 +38,7 @@ Four families cover most narrow-format work. Each is defined by the shape of its
 
 | Family | Error shape | Strength | Weakness |
 |:---|:---|:---|:---|
-| Uniform affine integer | absolute, set by the range divided by `2^bits` | optimal step for a tight, bounded range; cheap unpack | a single outlier widens the step for every element in the scale group |
+| Uniform affine integer | absolute, set by the representable range divided by the number of steps (`qmax - qmin`, for example 255 for an unsigned 8-bit code), not by `2^bits` when codes are unused | optimal step for a tight, bounded range; cheap unpack | a single outlier widens the step for every element in the scale group |
 | Floating point with a per-element exponent | relative, roughly uniform across magnitudes | tolerates wide dynamic range | mantissa width limits close values; no range headroom for unbounded tails |
 | Block floating point, mantissa-only with one shared exponent per block | absolute step set by the block maximum, so relative error grows for small elements | narrow blocks recover precision when energy is locally uniform | small values in a block dominated by one large element round toward zero |
 | Block-scaled micro-float, per-element format plus a shared block scale | the element format's relative precision applies inside the block; the shared scale sets the block's range and can clip its top or amplify underflow | keeps per-element exponents while normalizing the block | the shared scale is an extra quantized parameter with its own error, and clipping at the scale boundary is an additional failure mode |
@@ -91,6 +91,8 @@ Accumulator rules:
 - A deterministic mode constrains the accumulation order; a narrow format does not relax that contract.
 
 Dequantization placement belongs to the fusion pattern: unpacking in a consumer prologue or folding the scale into an epilogue is legitimate only when the scale placement satisfies the algebra contract and the conversion work does not exceed the saved traffic. Otherwise it is a separate conversion kernel and must be charged as one.
+
+Persistent state — key-value cache entries, saved weights, optimizer state — needs a versioned representation identity. A format or scale change must be recorded in that identity, and entries written under the old scheme must be migrated or invalidated before a reader consumes them (see [gpu-persistent-state](../gpu-persistent-state/SKILL.md)).
 
 ## Error budget
 
@@ -150,7 +152,8 @@ Numeric-format plan:
 - Basis transform: <none or the transform, with measured or modeled concentration before and after, plus cost>
 - Accumulator and casts: <accumulator width and type, cast points, saturation or wraparound behavior>
 - Error budget: <calibration domain, per-direction or per-channel error, downstream sensitivity, class>
-- Cost: <saved bytes versus unpack, conversion, register, and issue cost, in the same scope>
+- Cost: <saved bytes versus unpack, conversion, register, and issue cost, in one common metric>
+- Persistent state: <format and scale version, migration or invalidation path, or none>
 - Guard and fallback: <as recorded with gpu-numerical-safety>
 - Reopen if:
   - <distribution drift, layer sensitivity, block layout, instruction support, or calibration set changes>
@@ -190,7 +193,7 @@ Accept a format change only when:
 - the accumulator width, cast points, and saturation behavior are stated and tested at the extremes;
 - the error claim names the calibration domain and the directions or channels that matter downstream;
 - the class is derived and the guard and fallback are recorded;
-- the saved bytes exceed the measured unpack, conversion, and register cost in the same scope;
+- the saved traffic and the added unpack, conversion, and register cost are compared in one metric: measured end-to-end time at the same scope, or a conversion to time through sustained bandwidth and issue throughput with the conversion stated;
 - the reopening conditions are listed, including distribution drift and layer sensitivity.
 
 If the distribution cannot be measured, keep the reference format, preserve the fallback, and treat the narrow format as an opt-in experiment. Do not convert a distribution assumption into a default path.

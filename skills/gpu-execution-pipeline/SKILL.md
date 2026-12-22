@@ -48,7 +48,7 @@ Conversely, do not present a stage schedule as a substitute for eliminating unne
 
 ## Resource ledger
 
-Build the ledger before proposing any pipeline change. For each material unit list: the work assigned to it, the stage that owns it, the resource it consumes, and the measured utilization.
+Build the ledger before proposing any pipeline change. For each material unit list: the work assigned to it, the stage that owns it, the resource it consumes, and the measured utilization. Also record the target initiation interval implied by the target metric; duty measured against the achieved period is feasible by construction and cannot serve as the test.
 
 | Unit | Typical work | Resource that limits it | Evidence |
 |:---|:---|:---|:---|
@@ -70,16 +70,16 @@ Required quantities:
 Feasibility constraints:
 
 ```text
-stage_time = stage_work / sustained_rate        # same unit for work and rate
-stage_time = stage_bytes / sustained_bandwidth  # copy stage, bytes and bytes/s
-depth >= ceil(copy_latency / stage_time)        # latency hiding, unit-consistent
-depth * stage_bytes <= shared_memory_budget     # stage_bytes sums every distinct buffer of one stage
-register_footprint <= register_budget           # per workgroup
-duty(u) <= 1 for every unit u                   # steady state
-fill + drain << steady_state_time               # amortization
+iteration_interval = max(copy_service_time, compute_service_time)  # steady-state period
+in_flight >= ceil(copy_latency / iteration_interval)               # lookahead to hide latency
+buffers = in_flight + 1                                            # plus the stage under consumption
+buffers * stage_bytes <= shared_memory_budget                      # stage_bytes sums every distinct buffer of a stage
+register_footprint <= register_budget                              # per workgroup
+duty(u) <= 1 for every unit u                                      # feasibility against the target interval
+fill + drain << steady_state_time                                  # amortization
 ```
 
-The depth inequality is meaningful only when the latency and the stage time share a unit. For a copy stage, use bytes and a sustained byte bandwidth; for a compute stage, use its per-stage service time. Do not divide a latency by a byte count, and do not mix operations with bytes. When a stage uses several independent buffers, sum them into `stage_bytes`; a per-buffer byte count multiplied by depth understates the footprint.
+The lookahead is sized against the interval at which the consumer actually consumes a stage, not against the copy service time. On a compute-bound loop that interval is the compute service time; on a copy-bound loop it is the copy service time. Using the copy service time alone is correct only when the goal is to saturate the copy path. Keep the units consistent: bytes with a sustained byte bandwidth, or items with an item rate. When a stage uses several independent buffers, sum them into `stage_bytes`; a per-buffer byte count multiplied by depth understates the footprint.
 
 Charge every buffer to the budget that actually limits it. A deeper pipeline that shrinks the resident workgroup count is not automatically worse: price the lost resident workgroups against the measured duty and wave coverage, and keep it when duty rises while waves remain covered. Spills that add memory traffic are the case that moves the stall rather than removing it.
 
@@ -93,6 +93,7 @@ Correctness obligations that the pipeline does not remove:
 
 - memory ordering and visibility for the staged buffer, including proxy or scope requirements where the architecture defines them;
 - barrier placement: enough to publish stage results, not so much that it serializes the pipeline;
+- a consumer-release handoff per buffer generation: the producer may reuse a stage only after every asynchronous consumer has completed it; a publish barrier alone does not prove the read finished;
 - the number of in-flight stages the hardware actually allows;
 - numerical order: a reordered accumulation is a class change, not a scheduling detail;
 - interaction with collectives and other externally ordered operations; a deeper local pipeline that delays a collective can lose more than it gains.
@@ -138,8 +139,8 @@ Micro-batch semantics, gradient accumulation, and saved-value legality stay with
 
 Decide with the ledger, not by preference:
 
-1. Enumerate the stage assignments, role splits, and depths that the resource budgets allow.
-2. Compute `max_u duty(u)` for each. If some schedule satisfies `duty <= 1` with acceptable fill and drain and its resulting initiation interval meets the target metric, choose it and stop. Feasibility alone is not success: a serialized schedule also satisfies `duty <= 1` by stretching the interval, and that case belongs to step 3.
+1. Enumerate the stage assignments, role splits, and depths that the resource budgets allow, and record the target initiation interval implied by the target metric.
+2. Compute `max_u duty(u)` against the recorded target initiation interval. If some schedule keeps every unit within its target service time with acceptable fill and drain, choose it and stop. Feasibility alone is not success: a serialized schedule also satisfies `duty <= 1` against its own stretched period, and that case belongs to step 3.
 3. If no feasible schedule fills the unit that sets the initiation interval, that interval is longer than the work allows. Reduce the algorithmic work on the limiting unit, or shorten the dependency that sets the interval: fewer operations, fewer passes over the same data, a different decomposition of the same operator, or a format that changes what the unit must do. Do not shrink an underfilled unit that is not the limiter. With 1 ms of matrix work and 2 ms of vector work, the matrix pipe runs at 50% duty, and halving matrix work only lowers its duty without changing throughput.
 4. Charge the cost of the work reduction: added preprocessing, changed accuracy, extra memory, or a different operator family. A reduction that changes semantics is a class change and belongs to the algebra and numerical skills.
 

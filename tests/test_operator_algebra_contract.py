@@ -73,7 +73,10 @@ class OperatorAlgebraContractTests(unittest.TestCase):
 
     def test_quantization_is_not_absorbed_into_c3(self) -> None:
         numerical = NUMERICAL.read_text(encoding="utf-8")
-        self.assertNotIn("clipping, quantization, approximate reciprocal", numerical)
+        c3_lines = [line for line in numerical.splitlines() if "**C3**" in line]
+        self.assertTrue(c3_lines)
+        for line in c3_lines:
+            self.assertNotIn("quantization", line.casefold())
         self.assertIn("gpu-numeric-format", numerical)
 
 
